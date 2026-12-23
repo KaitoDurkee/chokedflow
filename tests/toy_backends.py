@@ -1,0 +1,87 @@
+"""Test-only backends with exact, closed-form behavior.
+
+These exist so the solvers can be tested on non-ideal gases before (and
+independently of) the CoolProp backend.
+"""
+
+import math
+from typing import Sequence
+
+from chokedflow.backends.ideal import R_UNIVERSAL, IdealGasBackend
+from chokedflow.backends.protocol import (
+    NAN, NAN_IDEAL, NAN_RESIDUAL,
+    FluidConstants, IdealGroups, ResidualGroups,
+)
+from chokedflow.status import Status
+
+
+class VirialBackend:
+    """Ideal gas plus a constant second virial coefficient.
+
+    alpha^r = B rho, with B independent of T. Then
+
+        Lambda^r_00 = Lambda^r_01 = B rho,   all other residual groups = 0
+        Z = 1 + B rho,   Q = 1 + 2 B rho
+        p = rho R T (1 + B rho)
+
+    so the density at (p, T) is the positive root of a quadratic:
+
+        rho = (sqrt(1 + 4 B p / (R T)) - 1) / (2 B).
+
+    For B < 0, p(rho) has a maximum p_max = -R T / (4 B) at the spinodal
+    rho = -1 / (2 B), beyond which Q <= 0.
+    """
+
+    name = 'toy-virial'
+    version = '1'
+
+    def __init__(self, B: float, *, M: float = 0.016, gamma: float = 1.3,
+                 R: float = R_UNIVERSAL) -> None:
+        self.fluid_id = 'toy'
+        self.B = B
+        self.R = R
+        self._ideal = IdealGasBackend('toy', M=M, gamma=gamma, R=R)
+
+    def constants(self) -> FluidConstants:
+        return self._ideal.constants()
+
+    def eval_groups(self, T: float, rho: float,
+                    z: Sequence[float]) -> tuple[Status, ResidualGroups, IdealGroups]:
+        status, _, L0 = self._ideal.eval_groups(T, rho, z)
+        if status != Status.OK:
+            return (status, NAN_RESIDUAL, NAN_IDEAL)
+        b = self.B * rho
+        Lr = ResidualGroups(b, 0.0, b, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
+        return (Status.OK, Lr, L0)
+
+    def saturation_pressure(self, T: float, z: Sequence[float]) -> tuple[Status, float]:
+        return (Status.NO_SATURATION, NAN)
+
+    def exact_rho(self, p: float, T: float) -> float:
+        """Closed-form density at (p, T), stable for small |B p / (R T)|."""
+        x = 4.0 * self.B * p / (self.R * T)
+        # (sqrt(1 + x) - 1) / (2B) rewritten to avoid cancellation
+        return 2.0 * p / (self.R * T) / (1.0 + math.sqrt(1.0 + x))
+
+    def p_max(self, T: float) -> float:
+        """Spinodal pressure for B < 0."""
+        return -self.R * T / (4.0 * self.B)
+
+
+class FailingBackend:
+    """Always reports a backend error, to test status propagation."""
+
+    name = 'toy-failing'
+    version = '1'
+    fluid_id = 'toy'
+
+    def constants(self) -> FluidConstants:
+        return FluidConstants(R=R_UNIVERSAL, M=0.016, T_c=NAN, p_c=NAN,
+                              T_min=0.0, T_max=math.inf, p_max=math.inf)
+
+    def eval_groups(self, T: float, rho: float,
+                    z: Sequence[float]) -> tuple[Status, ResidualGroups, IdealGroups]:
+        return (Status.BACKEND_ERROR, NAN_RESIDUAL, NAN_IDEAL)
+
+    def saturation_pressure(self, T: float, z: Sequence[float]) -> tuple[Status, float]:
+        return (Status.BACKEND_ERROR, NAN)
