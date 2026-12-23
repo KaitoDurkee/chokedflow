@@ -22,12 +22,20 @@ R = R_UNIVERSAL
 T_REF = 300.0
 OPTS = SolverOptions()
 
-# Toy virial cases: (B [m^3/mol], p [Pa]); B p / (R T) up to ~0.4
+# Density tolerance implied by tol_F = 1e-12: |F| < tol_F bounds the relative
+# density error at about tol_F * Z / Q, so 1e-11 is safe for these cases.
+REL_RHO = 1e-11
+
+# Toy virial cases: (B [m^3/mol], p [Pa], max Newton steps). Newton converges
+# quadratically, taking 3, 5, 3 and 4 steps; the bound leaves a margin of one
+# step. A solver that converges only linearly (e.g. a wrong slope) needs
+# 6-18 steps on the same cases and fails the bound.
+# B p / (R T) up to ~0.4
 VIRIAL_CASES = [
-    (5.0e-5, 1.0e6),
-    (5.0e-5, 20.0e6),       # strongly repulsive, Z ~ 1.3
-    (-1.0e-4, 1.0e6),
-    (-1.0e-4, 3.0e6),       # attractive, about half the spinodal pressure
+    (5.0e-5, 1.0e6, 4),
+    (5.0e-5, 20.0e6, 6),    # strongly repulsive, Z ~ 1.3
+    (-1.0e-4, 1.0e6, 4),
+    (-1.0e-4, 3.0e6, 5),    # attractive, about half the spinodal pressure
 ]
 
 
@@ -58,24 +66,32 @@ def test_ideal_exact_zero_iterations(ideal, p, T):
 # Non-ideal toy backend
 # ---------------------------------------------------------------------------
 
-@pytest.mark.parametrize('B, p', VIRIAL_CASES)
-def test_virial_matches_closed_form(B, p):
+@pytest.mark.parametrize('B, p, n_max', VIRIAL_CASES)
+def test_virial_matches_closed_form(B, p, n_max):
     be = VirialBackend(B)
     status, rho, Lr, L0, n = rho_from_pT(be, R, p, T_REF, PURE, OPTS)
     assert status == Status.OK
-    assert rho == pytest.approx(be.exact_rho(p, T_REF), rel=1e-13)
-    assert 1 <= n <= 10
+    assert rho == pytest.approx(be.exact_rho(p, T_REF), rel=REL_RHO)
 
 
-@pytest.mark.parametrize('B, p', VIRIAL_CASES)
-def test_residual_below_tolerance(B, p):
+@pytest.mark.parametrize('B, p, n_max', VIRIAL_CASES)
+def test_virial_converges_quadratically(B, p, n_max):
+    """Newton with the exact slope needs only a few steps."""
+    be = VirialBackend(B)
+    status, _, _, _, n = rho_from_pT(be, R, p, T_REF, PURE, OPTS)
+    assert status == Status.OK
+    assert 1 <= n <= n_max
+
+
+@pytest.mark.parametrize('B, p, n_max', VIRIAL_CASES)
+def test_residual_below_tolerance(B, p, n_max):
     be = VirialBackend(B)
     _, rho, _, _, _ = rho_from_pT(be, R, p, T_REF, PURE, OPTS)
     assert _residual(be, p, T_REF, rho) < OPTS.tol_F
 
 
-@pytest.mark.parametrize('B, p', VIRIAL_CASES)
-def test_returned_groups_belong_to_returned_rho(B, p):
+@pytest.mark.parametrize('B, p, n_max', VIRIAL_CASES)
+def test_returned_groups_belong_to_returned_rho(B, p, n_max):
     """No stale groups: they must equal a fresh evaluation at the returned rho."""
     be = VirialBackend(B)
     _, rho, Lr, L0, _ = rho_from_pT(be, R, p, T_REF, PURE, OPTS)
@@ -104,7 +120,7 @@ def test_step_limit_is_applied():
     opts = dataclasses.replace(OPTS, max_step=max_step, max_iter=500)
     status, rho, _, _, n = rho_from_pT(be, R, p, T_REF, PURE, opts)
     assert status == Status.OK
-    assert rho == pytest.approx(rho_exact, rel=1e-13)
+    assert rho == pytest.approx(rho_exact, rel=REL_RHO)
     assert n >= math.ceil(abs(math.log(rho_exact / rho0)) / max_step)
 
 
