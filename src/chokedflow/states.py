@@ -83,7 +83,9 @@ def rho_from_pT(
     
     if not (0.0 < p < math.inf and 0.0 < T < math.inf):
         return (Status.INVALID_INPUT, NAN, NAN_RESIDUAL, NAN_IDEAL, 0)
-    v: float = math.log(p / (R * T))  # i.e., rho = exp(v) with rho = rho_IG
+    # Use an initial guess of rho as if the fluid is an ideal gas
+    rho: float = p / (R * T)
+    v: float = math.log(rho)  # rho = exp(v)
     for ii in range(opts.max_iter + 1):
         rho: float = math.exp(v)
         status, Lr, L0 = backend.eval_groups(T, rho, z)
