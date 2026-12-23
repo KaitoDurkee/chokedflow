@@ -1,0 +1,10 @@
+name: chokedflow
+channels:
+  - conda-forge
+dependencies:
+  - python=3.13
+  - pip
+  - spyder
+  - spyder-unittest
+  - pip:
+      - -e .[test,coolprop]

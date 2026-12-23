@@ -1,0 +1,19 @@
+[build-system]
+requires = ['setuptools>=64', 'setuptools-scm>=8']
+build-backend = 'setuptools.build_meta'
+
+[project]
+name = 'chokedflow'
+dynamic = ['version']
+description = 'Real-gas choked flow through critical flow nozzles and orifices'
+requires-python = '>=3.13'
+dependencies = []
+
+[project.optional-dependencies]
+coolprop = ['CoolProp>=8.1,<9']
+test = ['pytest']
+
+[tool.setuptools_scm]
+
+[tool.pytest.ini_options]
+testpaths = ['tests']
