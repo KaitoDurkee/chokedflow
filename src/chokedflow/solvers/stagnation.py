@@ -1,4 +1,4 @@
-"""Mode 1: sonic state from stagnation inputs (p0, T0).
+"""Sonic state from stagnation inputs (p0, T0).
 
 Unknowns x = (ln T*, ln rho*), molar rho.
 """
@@ -48,7 +48,7 @@ def sensitivities(d0: Derived, d_star: Derived, T0: float,
 
 def run(backend: Backend, z: Sequence[float], inp: StagnationInput, opts: SolverOptions,
         guess: tuple[float, float] | None = None) -> Result:
-    """Full Mode 1 pipeline.
+    """Full stagnation inout calculation pipeline.
 
     1. checks (if requested): input sanity, EOS range, stagnation phase
     2. stagnation state: rho0 from (p0, T0); sigma0 = S, h0/R = T0 H
