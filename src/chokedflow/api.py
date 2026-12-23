@@ -4,7 +4,7 @@ from chokedflow.fluid import Fluid
 from chokedflow.inputs import StagnationInput
 from chokedflow.options import SolverOptions
 from chokedflow.results import Result
-from chokedflow.solvers import mode1
+from chokedflow.solvers import stagnation
 
 _DEFAULT_OPTIONS = SolverOptions()
 
@@ -14,5 +14,5 @@ def solve(fluid: Fluid, inp: StagnationInput, options: SolverOptions | None = No
     """Solve for the sonic state. Never raises for physical failures; check result.status."""
     opts = options if options is not None else _DEFAULT_OPTIONS
     if isinstance(inp, StagnationInput):
-        return mode1.run(fluid.backend, fluid.z, inp, opts, guess)
+        return stagnation.run(fluid.backend, fluid.z, inp, opts, guess)
     raise TypeError(f'unsupported input type: {type(inp).__name__}')
