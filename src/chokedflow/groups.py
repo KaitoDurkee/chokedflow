@@ -9,7 +9,9 @@ D_delta = d/d ln(rho) at constant T
 
 from typing import NamedTuple
 
-from chokedflow.backends.protocol import IdealGroups, ResidualGroups
+from chokedflow.backends.protocol import (
+    IdealGroups, ResidualGroups, NAN, NAN_RESIDUAL, NAN_IDEAL
+)
 
 
 class Derived(NamedTuple):
@@ -143,3 +145,7 @@ def mechanically_stable(Lr: ResidualGroups) -> bool:
         True if Q > 0. False otherwise, including when any group is NaN.
     """
     return 1.0 + 2.0 * Lr.r01 + Lr.r02 > 0.0
+
+
+# Sentinel: NaN-filled Derived for failed evaluations
+NAN_DERIVED: Derived = derived(NAN_RESIDUAL, NAN_IDEAL, NAN, NAN)

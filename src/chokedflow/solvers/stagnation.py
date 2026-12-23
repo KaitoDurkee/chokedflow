@@ -5,7 +5,7 @@ Unknowns x = (ln T*, ln rho*), molar rho.
 
 from typing import Sequence
 
-from chokedflow.backends.protocol import Backend
+from chokedflow.backends.protocol import Backend, NAN
 from chokedflow.groups import Derived
 from chokedflow.inputs import StagnationInput
 from chokedflow.options import SolverOptions
