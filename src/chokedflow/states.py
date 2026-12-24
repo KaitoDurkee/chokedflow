@@ -87,8 +87,8 @@ def rho_from_pT(
 
         For every status other than OK and NOT_CONVERGED, rho and the
         groups are NaN.
-    """
 
+    """
     if not (0.0 < p < math.inf and 0.0 < T < math.inf):
         return (Status.INVALID_INPUT, NAN, NAN_RESIDUAL, NAN_IDEAL, 0)
     # Use an initial guess of rho as if the fluid is an ideal gas

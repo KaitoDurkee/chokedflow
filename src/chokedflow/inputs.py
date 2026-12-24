@@ -27,6 +27,7 @@ class Mode(IntEnum):
 
     The lower-case member name ('stagnation', 'static', 'recovery') is the
     text form used in CSV files and on the command line.
+
     """
 
     STAGNATION = 1  # p0, T0
@@ -46,6 +47,7 @@ class StagnationInput:
     Attributes:
         p0: Stagnation pressure, Pa.
         T0: Stagnation temperature, K.
+
     """
 
     p0: float  # Pa
@@ -65,6 +67,7 @@ class StaticInput:
     Attributes:
         p1: Static pressure at station 1, Pa.
         T1: Static temperature at station 1, K.
+
     """
 
     p1: float  # Pa
@@ -85,6 +88,7 @@ class RecoveryInput:
     Attributes:
         p1: Static pressure at station 1, Pa.
         T_rec: Probe recovery temperature, K.
+
     """
 
     p1: float  # Pa
@@ -108,6 +112,7 @@ class Meter:
             tap. Dimensionless; expected 0 <= beta < 1.
         Cd: Discharge coefficient, the ratio of actual to ideal mass flow.
             A constant for now; a correlation or model may replace it later.
+
     """
 
     beta: float = 0.0  # d/D; 0 = infinite upstream area
@@ -134,6 +139,7 @@ class TemperatureProbe:
         r: Recovery factor (enthalpy-based). Dimensionless; expected
             0 <= r <= 1. A constant for now; a model of its dependence on
             Mach and Reynolds number may replace it later.
+
     """
 
     r: float = 1.0  # (h_rec - h1) / (h0 - h1)

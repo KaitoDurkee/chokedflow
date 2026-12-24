@@ -62,7 +62,7 @@ def test_limit_step_preserves_direction():
     out = limit_step(dx, 0.5)
     s = out[0] / dx[0]
     assert s > 0.0
-    for a, b in zip(dx, out):
+    for a, b in zip(dx, out, strict=True):
         assert b == pytest.approx(s * a, rel=1e-15)
 
 

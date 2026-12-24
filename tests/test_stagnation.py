@@ -180,7 +180,7 @@ def _jacobian_fd_check(backend, sigma0, h0_R, x):
         cols[1][1],
     )  # (J11, J12, J21, J22)
     scale = max(1.0, max(abs(v) for v in J))
-    for name, a, b in zip(('J11', 'J12', 'J21', 'J22'), J, fd):
+    for name, a, b in zip(('J11', 'J12', 'J21', 'J22'), J, fd, strict=True):
         assert abs(a - b) <= REL_FD * scale, name
 
 
@@ -190,9 +190,8 @@ def test_jacobian_vs_fd_ideal(gamma):
     rho0 = P0 / (R * T0)
     sigma0, h0_R, W0 = _stagnation(be, P0, T0, rho0)
     lnT, lnrho = initial_guess(T0, rho0, W0)
-    _jacobian_fd_check(
-        be, sigma0, h0_R, (lnT + 0.05, lnrho - 0.1)
-    )  # off the solution
+    # Evaluate deliberately off the solution
+    _jacobian_fd_check(be, sigma0, h0_R, (lnT + 0.05, lnrho - 0.1))
 
 
 @pytest.mark.parametrize('B, p0, n_max', VIRIAL_CASES)
@@ -284,7 +283,7 @@ def test_solve_sonic_virial_converges_quadratically(B, p0, n_max):
 
 @pytest.mark.parametrize('B, p0, n_max', VIRIAL_CASES)
 def test_solve_sonic_returns_consistent_state(B, p0, n_max):
-    """Returned Derived belongs to the returned x; the residuals there are small."""
+    """Returned Derived belongs to the returned x, with small residuals."""
     be, rho0, sigma0, h0_R, W0 = _virial_setup(B, p0)
     _, x, d, _, _ = solve_sonic(
         be, PURE, sigma0, h0_R, T0, initial_guess(T0, rho0, W0), OPTS
@@ -296,7 +295,7 @@ def test_solve_sonic_returns_consistent_state(B, p0, n_max):
 
 
 def test_solve_sonic_step_limit():
-    """With a tiny max_step the solve takes more steps but reaches the same state."""
+    """A tiny max_step takes more steps but reaches the same state."""
     be, rho0, sigma0, h0_R, W0 = _virial_setup(5.0e-5, 20.0e6)
     x0 = initial_guess(T0, rho0, W0)
     _, x_ref, _, n_ref, _ = solve_sonic(be, PURE, sigma0, h0_R, T0, x0, OPTS)
@@ -314,7 +313,7 @@ def test_solve_sonic_step_limit():
 
 
 def test_solve_sonic_not_converged():
-    """max_iter = 0 evaluates the guess only; a non-ideal guess is not the root."""
+    """max_iter = 0 evaluates the guess only, which is not the root."""
     be, rho0, sigma0, h0_R, W0 = _virial_setup(5.0e-5, 20.0e6)
     opts = dataclasses.replace(OPTS, max_iter=0)
     status, x, d, n, Fnorm = solve_sonic(

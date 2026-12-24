@@ -45,6 +45,7 @@ def initial_guess(T0: float, rho0: float, W0: float) -> tuple[float, float]:
 
     Returns:
         (ln T*, ln rho*), the starting point for solve_sonic.
+
     """
     gamma: float = W0
     ctr: float = 2.0 / (gamma + 1.0)  # T* / T0 (critical temperature ratio)
@@ -75,6 +76,7 @@ def residuals(
 
     Returns:
         (F1, F2), both dimensionless.
+
     """
     return (d.S - sigma0, (T * d.E - h0_R) / T_s)
 
@@ -99,6 +101,7 @@ def jacobian(
 
     Returns:
         (J11, J12, J21, J22), row by row.
+
     """
     T_ratio: float = T / T_s
     return (d.C, -d.B, T_ratio * (d.E - d.Dt_E), T_ratio * d.Dd_E)
@@ -148,8 +151,8 @@ def solve_sonic(
           x, d and F_norm are the state at which it failed.
         - Any non-OK status returned by the backend; x and F_norm are NaN
           and d is NAN_DERIVED.
-    """
 
+    """
     x = tuple(x0)
     for ii in range(opts.max_iter + 1):
         T: float = math.exp(x[0])
@@ -200,6 +203,7 @@ def critical_flow_function(
 
     Returns:
         C*, dimensionless.
+
     """
     return R * math.sqrt(g_star * T0) / p0
 
@@ -211,7 +215,7 @@ def sensitivities(
     J: tuple[float, float, float, float],
     T_s: float,
 ) -> tuple[float, float]:
-    """d ln C* / d ln p0 and d ln C* / d ln T0 via the implicit function theorem."""
+    """Get d ln C* / d ln p0 and d ln C* / d ln T0 via implicit func. theo."""
     raise NotImplementedError
 
 
@@ -229,8 +233,10 @@ def run(
     3. initial guess (or warm-start guess)
     4. sonic Newton solve with T_s = T0
     5. C*, throat properties
-    6. checks (if requested): throat saturation margin; FULL -> max-flux cross-check
+    6. checks (if requested): throat saturation margin; FULL -> max-flux
+         cross-check
     7. sensitivities (if requested)
     8. fill Result, including provenance
+
     """
     raise NotImplementedError

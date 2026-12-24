@@ -1,10 +1,18 @@
-"""Calorically perfect ideal-gas backend.
+"""Calorically perfect ideal-gas property backend.
 
-alpha^r = 0,  alpha^0 = ln(rho) - n ln(T) + c1 + c2/T,  n = c_v/R = 1/(gamma - 1)
+The reduced Helmholtz energy is
 
-c1 and c2 set the reference state and cancel in every residual; they are 0
-here. All residual groups are zero; the ideal-gas groups are closed-form.
-A thermally perfect variant changes only IdealGroups.
+    alpha^r = 0
+    alpha^0 = ln(rho) - n ln(T) + c1 + c2 / T,    n = c_v / R = 1 / (gamma - 1)
+
+where c1 and c2 set the reference state. They cancel in every solver
+residual, so both are taken as zero. All residual groups are therefore
+zero, and the ideal-gas groups are closed-form. Because the sonic state and
+C* are then known exactly, this backend serves as a reference for testing
+the solvers.
+
+A thermally perfect variant, with c_p varying with temperature, would change
+only the ideal-gas groups.
 """
 
 import math
@@ -66,8 +74,8 @@ class IdealGasBackend:
         Raises:
             ValueError: If gamma is not finite and > 1, or if M or R is
                 not finite and > 0.
-        """
 
+        """
         if not (math.isfinite(gamma) and gamma > 1.0):
             raise ValueError(f'gamma must be finite and > 1, got {gamma!r}')
         if not (math.isfinite(M) and M > 0.0):
@@ -130,8 +138,8 @@ class IdealGasBackend:
             Status.OK, residual is ZERO_RESIDUAL, and ideal holds the four
             groups above. If T or rho is not finite and positive, status is
             Status.INVALID_INPUT and both group records are NaN-filled.
-        """
 
+        """
         if not (0.0 < T < math.inf and 0.0 < rho < math.inf):
             return (Status.INVALID_INPUT, NAN_RESIDUAL, NAN_IDEAL)
 
@@ -155,5 +163,6 @@ class IdealGasBackend:
 
         Returns:
             Always (Status.NO_SATURATION, nan).
+
         """
         return (Status.NO_SATURATION, NAN)

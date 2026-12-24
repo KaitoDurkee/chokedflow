@@ -95,7 +95,7 @@ def test_residual_below_tolerance(B, p, n_max):
 
 @pytest.mark.parametrize('B, p, n_max', VIRIAL_CASES)
 def test_returned_groups_belong_to_returned_rho(B, p, n_max):
-    """No stale groups: they must equal a fresh evaluation at the returned rho."""
+    """No stale groups: they equal a fresh evaluation at the returned rho."""
     be = VirialBackend(B)
     _, rho, Lr, L0, _ = rho_from_pT(be, R, p, T_REF, PURE, OPTS)
     _, Lr_fresh, L0_fresh = be.eval_groups(T_REF, rho, PURE)
@@ -115,7 +115,11 @@ def test_returned_state_is_stable():
 
 
 def test_step_limit_is_applied():
-    """With a tiny max_step, the solve needs at least |ln(rho*/rho0)| / max_step steps."""
+    """A tiny max_step forces many steps but still converges.
+
+    The step count must be at least |ln(rho*/rho0)| / max_step.
+
+    """
     be = VirialBackend(5.0e-5)
     p = 20.0e6
     rho0 = p / (R * T_REF)
@@ -134,7 +138,7 @@ def test_step_limit_is_applied():
 
 
 def test_mechanically_unstable_start():
-    """B < 0 and p above the spinodal: the ideal-gas start already has Q <= 0."""
+    """p above the spinodal (B < 0): the ideal-gas start has Q <= 0."""
     be = VirialBackend(-1.0e-4)
     p = 3.0 * be.p_max(T_REF)
     status, rho, Lr, L0, n = rho_from_pT(be, R, p, T_REF, PURE, OPTS)

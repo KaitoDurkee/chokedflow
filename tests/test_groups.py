@@ -308,7 +308,11 @@ def test_derived_nan_propagates():
 
 
 def test_derived_zero_cv_raises():
-    """C = -(i20 + r20) == 0 is impossible physically; it must not pass silently."""
+    """C = -(i20 + r20) == 0 must not pass silently.
+
+    It is impossible for a physical state, so it signals a backend error.
+
+    """
     L0_bad = IdealGroups(0.0, 1.0, 0.0, 0.0)
     with pytest.raises(ZeroDivisionError):
         derived(ZERO_RESIDUAL, L0_bad, T_REF, RHO_REF)
@@ -386,10 +390,10 @@ def _fd_groups(backend, T, rho):
     Lr_tm, L0_tm = _eval(backend, u0 - H_FD, v0)
     Lr_dp, L0_dp = _eval(backend, u0, v0 + H_FD)
     Lr_dm, L0_dm = _eval(backend, u0, v0 - H_FD)
-    dt_r = [(a - b) / (2 * H_FD) for a, b in zip(Lr_tp, Lr_tm)]
-    dd_r = [(a - b) / (2 * H_FD) for a, b in zip(Lr_dp, Lr_dm)]
-    dt_0 = [(a - b) / (2 * H_FD) for a, b in zip(L0_tp, L0_tm)]
-    dd_0 = [(a - b) / (2 * H_FD) for a, b in zip(L0_dp, L0_dm)]
+    dt_r = [(a - b) / (2 * H_FD) for a, b in zip(Lr_tp, Lr_tm, strict=True)]
+    dd_r = [(a - b) / (2 * H_FD) for a, b in zip(Lr_dp, Lr_dm, strict=True)]
+    dt_0 = [(a - b) / (2 * H_FD) for a, b in zip(L0_tp, L0_tm, strict=True)]
+    dd_0 = [(a - b) / (2 * H_FD) for a, b in zip(L0_dp, L0_dm, strict=True)]
     return (
         ResidualGroups(*dt_r),
         ResidualGroups(*dd_r),

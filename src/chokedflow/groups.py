@@ -1,10 +1,20 @@
 """Auxiliary groups, properties and log-derivatives (pure functions).
 
-No EOS calls: every function takes the groups (and T, rho) and returns
-numbers, so it can be tested in isolation and translated line by line.
+No EOS calls: every function takes the Helmholtz groups (and T, rho) and
+returns numbers, so it can be tested in isolation and translated line by
+line.
 
-D_tau   = d/d ln(1/T) at constant rho   (= -d/d ln T)
-D_delta = d/d ln(rho) at constant T
+Contents:
+
+- Derived: the auxiliary groups, properties and log-derivatives at a state.
+- derived(): computes a Derived from one set of groups.
+- mechanically_stable(): tests (dp/drho)_T > 0.
+- NAN_DERIVED: NaN-filled Derived returned for failed evaluations.
+
+Log-derivatives are taken in the natural variables:
+
+    D_tau   = d/d ln(1/T) at constant rho   (= -d/d ln T)
+    D_delta = d/d ln(rho) at constant T
 """
 
 from typing import NamedTuple
@@ -19,12 +29,33 @@ from chokedflow.backends.protocol import (
 
 
 class Derived(NamedTuple):
-    """Dimensionless auxiliary groups, properties and log-derivatives at one state.
+    """Auxiliary groups, properties and log-derivatives at one state.
 
     All fields are dimensionless except g. S and H depend on the backend's
-    reference state; every other field is independent of it. Log-derivatives
-    use D_tau = d/d ln(1/T) at constant rho and D_delta = d/d ln(rho) at
-    constant T.
+    reference state; every other field is independent of it.
+    Log-derivatives use D_tau = d/d ln(1/T) at constant rho and
+    D_delta = d/d ln(rho) at constant T.
+
+    Attributes:
+        Z: Compressibility factor, p / (rho R T).
+        Q: (dp/drho)_T / (R T); Q > 0 for a mechanically stable state.
+        B: (dp/dT)_rho / (rho R).
+        C: Isochoric heat capacity, c_v / R.
+        S: Entropy, s / R.
+        H: Enthalpy, h / (R T).
+        W: Sound-speed group, M a^2 / (R T); equals gamma for an ideal gas.
+        E: H + W / 2, the enthalpy plus sonic kinetic energy over R T.
+        g: Mass-flux group rho^2 T W, mol^2 K / m^6; G*^2 = M R g at the
+            throat.
+        Dt_H: D_tau H.
+        Dd_H: D_delta H.
+        Dt_W: D_tau W.
+        Dd_W: D_delta W.
+        Dt_E: D_tau E.
+        Dd_E: D_delta E.
+        Dt_g: D_tau g.
+        Dd_g: D_delta g.
+
     """
 
     # auxiliary groups
@@ -85,8 +116,8 @@ def derived(
     Raises:
         ZeroDivisionError: If C == 0 exactly. Impossible for a valid state
             (c_v > 0); it indicates a backend error.
-    """
 
+    """
     # total temperature groups
     Ltot_00: float = L0.i00 + Lr.r00
     Ltot_10: float = L0.i10 + Lr.r10
@@ -166,6 +197,7 @@ def mechanically_stable(Lr: ResidualGroups) -> bool:
 
     Returns:
         True if Q > 0. False otherwise, including when any group is NaN.
+
     """
     return 1.0 + 2.0 * Lr.r01 + Lr.r02 > 0.0
 

@@ -44,8 +44,13 @@ def solve_2x2(
     condition-number test.
 
     Args:
-        j11, j12, j21, j22: Matrix entries, row by row.
-        b1, b2: Right-hand side.
+        Args:
+        j11: Matrix entry, row 1, column 1.
+        j12: Matrix entry, row 1, column 2.
+        j21: Matrix entry, row 2, column 1.
+        j22: Matrix entry, row 2, column 2.
+        b1: Right-hand side, row 1.
+        b2: Right-hand side, row 2.
         eps: Relative singularity threshold. Keyword-only.
 
     Returns:
