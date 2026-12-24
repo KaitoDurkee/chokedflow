@@ -1,5 +1,5 @@
-# Normalize line endings: LF in the repository, native on checkout.
-* text=auto
+# Normalize line endings: LF everywhere, including Windows working copies.
+* text=auto eol=lf
 
 # Always LF, even on Windows (tools and CI expect it)
 *.py   text eol=lf
