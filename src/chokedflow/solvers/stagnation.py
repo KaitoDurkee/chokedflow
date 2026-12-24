@@ -105,8 +105,69 @@ def solve_sonic(
         sigma0: float, h0_R: float, T_s: float,
         x0: tuple[float, float], opts: SolverOptions
 ) -> tuple[Status, tuple[float, float], Derived, int, float]:
-    """Damped 2x2 Newton. Returns (status, x*, derived at x*, iterations, |F|_inf)."""
-    raise NotImplementedError
+    """Solve for the sonic state by damped Newton iteration.
+
+    Solves F1 = S - sigma0 = 0 and F2 = (T E - h0/R) / T_s = 0 for
+    x = (ln T*, ln rho*), using the analytic Jacobian. Each Newton step is
+    found with solve_2x2 and scaled by limit_step so that no component
+    exceeds opts.max_step, preserving the step direction.
+    
+    Convergence requires |F1| < opts.tol_F and |F2| < opts.tol_F, tested on
+    each residual separately so that a NaN residual can never pass. The test
+    is made before any step, so the returned Derived always belongs to the
+    returned x. opts.tol_x is not used.
+    
+    Args:
+        backend: Property backend.
+        z: Mole fractions, passed through to the backend.
+        sigma0: Stagnation entropy, s0/R (dimensionless).
+        h0_R: Stagnation enthalpy divided by R, K.
+        T_s: Scaling temperature for F2, K (normally T0).
+        x0: Starting point (ln T, ln rho), e.g. from initial_guess or a
+            neighboring solution.
+        opts: Solver options; uses tol_F, max_iter and max_step.
+    
+    Returns:
+        A tuple (status, x, d, iterations, F_norm), where x is
+        (ln T*, ln rho*), d holds the derived quantities at x, iterations is
+        the number of Newton steps applied, and F_norm is max(|F1|, |F2|)
+        at x. Status is:
+    
+        - Status.OK: converged.
+        - Status.NOT_CONVERGED: opts.max_iter steps taken without meeting
+          tol_F; x, d and F_norm are the last evaluated state.
+        - Status.SINGULAR_JACOBIAN: the Newton system could not be solved;
+          x, d and F_norm are the state at which it failed.
+        - Any non-OK status returned by the backend; x and F_norm are NaN
+          and d is NAN_DERIVED.
+    """
+    
+    x = tuple(x0)
+    for ii in range(opts.max_iter + 1):
+        T: float = math.exp(x[0])
+        rho: float = math.exp(x[1])
+        status, Lr, L0 = backend.eval_groups(T, rho, z)
+        if status != Status.OK:
+            return (status, (NAN, NAN), NAN_DERIVED, ii, NAN)
+        d: Derived = derived(Lr, L0, T, rho)
+        F1, F2 = residuals(d, T, sigma0, h0_R, T_s)
+        aF1: float = abs(F1)
+        aF2: float = abs(F2)
+        Fn = max(aF1, aF2) if (aF1 == aF1 and aF2 == aF2) else NAN  # Catch NaN
+        if aF1 < opts.tol_F and aF2 < opts.tol_F:  # split for NaN safety
+            # Solver tolerance has been met - success!
+            return (Status.OK, x, d, ii, Fn)
+        # Otherwise, keep iterating...
+        if ii == opts.max_iter:
+            break  # Out of steps: save compute, don't take another step
+        status, dx1, dx2 = solve_2x2(*jacobian(d, T, T_s), -F1, -F2)
+        if status != Status.OK:
+            return (status, x, d, ii, Fn)
+        dx = limit_step((dx1, dx2), opts.max_step)
+        x = (x[0] + dx[0], x[1] + dx[1])
+    # The solution never converges within opts.max_iter steps, so report
+    # the last set of values
+    return (Status.NOT_CONVERGED, x, d, opts.max_iter, Fn)
 
 
 def critical_flow_function(R: float, g_star: float,
