@@ -9,8 +9,12 @@ from chokedflow.solvers import stagnation
 _DEFAULT_OPTIONS = SolverOptions()
 
 
-def solve(fluid: Fluid, inp: StagnationInput, options: SolverOptions | None = None,
-          guess: tuple[float, float] | None = None) -> Result:
+def solve(
+    fluid: Fluid,
+    inp: StagnationInput,
+    options: SolverOptions | None = None,
+    guess: tuple[float, float] | None = None,
+) -> Result:
     """Solve for the sonic state. Never raises for physical failures; check result.status."""
     opts = options if options is not None else _DEFAULT_OPTIONS
     if isinstance(inp, StagnationInput):

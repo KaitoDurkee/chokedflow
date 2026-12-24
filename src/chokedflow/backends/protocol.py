@@ -20,12 +20,15 @@ constants below (0-based; add 1 for MATLAB/Fortran).
 """
 
 import math
-from typing import NamedTuple, Protocol, Sequence
+from collections.abc import Sequence
+from typing import NamedTuple, Protocol
 
 from chokedflow.status import Status
 
 # Residual group indices: by total order, then descending 1/T order
-I_R00, I_R10, I_R01, I_R20, I_R11, I_R02, I_R30, I_R21, I_R12, I_R03 = range(10)
+I_R00, I_R10, I_R01, I_R20, I_R11, I_R02, I_R30, I_R21, I_R12, I_R03 = range(
+    10
+)
 # Ideal-gas temperature group indices
 I_I00, I_I10, I_I20, I_I30 = range(4)
 
@@ -48,7 +51,7 @@ class ResidualGroups(NamedTuple):
 class IdealGroups(NamedTuple):
     """Lambda^0_x0 at one state (temperature derivatives of the ideal-gas part)."""
 
-    i00: float   # includes the ln(rho) term
+    i00: float  # includes the ln(rho) term
     i10: float
     i20: float
     i30: float
@@ -57,13 +60,13 @@ class IdealGroups(NamedTuple):
 class FluidConstants(NamedTuple):
     """Fixed per-fluid constants, read once when the backend is created. SI molar units."""
 
-    R: float        # universal gas constant used by the EOS, J/(mol-K)
-    M: float        # molar mass, kg/mol
-    T_c: float      # critical temperature, K (nan if not applicable)
-    p_c: float      # critical pressure, Pa (nan if not applicable)
-    T_min: float    # EOS lower temperature limit, K
-    T_max: float    # EOS upper temperature limit, K
-    p_max: float    # EOS upper pressure limit, Pa
+    R: float  # universal gas constant used by the EOS, J/(mol-K)
+    M: float  # molar mass, kg/mol
+    T_c: float  # critical temperature, K (nan if not applicable)
+    p_c: float  # critical pressure, Pa (nan if not applicable)
+    T_min: float  # EOS lower temperature limit, K
+    T_max: float  # EOS upper temperature limit, K
+    p_max: float  # EOS upper pressure limit, Pa
 
 
 class Backend(Protocol):
@@ -74,20 +77,23 @@ class Backend(Protocol):
     on every call (teqp style); pure fluids pass (1.0,).
     """
 
-    name: str           # e.g. 'ideal', 'coolprop'
-    version: str        # backend library version, recorded in results
-    fluid_id: str       # canonical chokedflow fluid identifier
+    name: str  # e.g. 'ideal', 'coolprop'
+    version: str  # backend library version, recorded in results
+    fluid_id: str  # canonical chokedflow fluid identifier
 
     def constants(self) -> FluidConstants:
         """Return fixed fluid constants (no EOS evaluation)."""
         ...
 
-    def eval_groups(self, T: float, rho: float,
-                    z: Sequence[float]) -> tuple[Status, ResidualGroups, IdealGroups]:
+    def eval_groups(
+        self, T: float, rho: float, z: Sequence[float]
+    ) -> tuple[Status, ResidualGroups, IdealGroups]:
         """Evaluate all fourteen groups at (T, rho, z). One EOS evaluation."""
         ...
 
-    def saturation_pressure(self, T: float, z: Sequence[float]) -> tuple[Status, float]:
+    def saturation_pressure(
+        self, T: float, z: Sequence[float]
+    ) -> tuple[Status, float]:
         """Saturation (dew) pressure at T in Pa; NO_SATURATION if no two-phase region exists at T (T >= T_c, or an ideal gas)"""
         ...
 

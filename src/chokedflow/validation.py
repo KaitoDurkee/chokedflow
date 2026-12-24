@@ -3,7 +3,7 @@
 Each returns a Status (and a margin where meaningful). None of them raise.
 """
 
-from typing import Sequence
+from collections.abc import Sequence
 
 from chokedflow.backends.protocol import Backend, FluidConstants
 from chokedflow.status import Status
@@ -19,13 +19,16 @@ def check_eos_range(c: FluidConstants, p: float, T: float) -> Status:
     raise NotImplementedError
 
 
-def saturation_margin(backend: Backend, z: Sequence[float], p: float, T: float) -> tuple[Status, float]:
+def saturation_margin(
+    backend: Backend, z: Sequence[float], p: float, T: float
+) -> tuple[Status, float]:
     """T - T_sat(p) in K; TWO_PHASE if inside the dome; (OK, nan) if supercritical."""
     raise NotImplementedError
 
 
-def crosscheck_max_flux(backend: Backend, z: Sequence[float], s0: float, h0: float,
-                        C_star: float) -> tuple[Status, float]:
+def crosscheck_max_flux(
+    backend: Backend, z: Sequence[float], s0: float, h0: float, C_star: float
+) -> tuple[Status, float]:
     """FULL only: independent C* from maximizing rho sqrt(2(h0 - h)) on the isentrope.
 
     Returns (status, relative difference).

@@ -3,7 +3,7 @@
 Build once, reuse for every solve. Holds the cached constants and z.
 """
 
-from typing import Sequence
+from collections.abc import Sequence
 
 from chokedflow.backends.protocol import Backend, FluidConstants
 
@@ -11,8 +11,13 @@ DEFAULT_BACKEND = 'coolprop'
 
 
 class Fluid:
-    def __init__(self, fluid_id: str, backend: str = DEFAULT_BACKEND,
-                 z: Sequence[float] = (1.0,), **backend_kwargs) -> None:
+    def __init__(
+        self,
+        fluid_id: str,
+        backend: str = DEFAULT_BACKEND,
+        z: Sequence[float] = (1.0,),
+        **backend_kwargs,
+    ) -> None:
         """Construct the named backend for fluid_id and cache its constants.
 
         z is the mole-fraction vector (pure fluid: (1.0,)). Raises ValueError

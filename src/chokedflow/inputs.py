@@ -29,9 +29,9 @@ class Mode(IntEnum):
     text form used in CSV files and on the command line.
     """
 
-    STAGNATION = 1   # p0, T0
-    STATIC = 2       # p1, T1; uses Meter
-    RECOVERY = 3     # p1, T_rec; uses Meter and TemperatureProbe
+    STAGNATION = 1  # p0, T0
+    STATIC = 2  # p1, T1; uses Meter
+    RECOVERY = 3  # p1, T_rec; uses Meter and TemperatureProbe
 
 
 @dataclass(frozen=True, slots=True)
@@ -48,8 +48,8 @@ class StagnationInput:
         T0: Stagnation temperature, K.
     """
 
-    p0: float   # Pa
-    T0: float   # K
+    p0: float  # Pa
+    T0: float  # K
 
     mode = Mode.STAGNATION
 
@@ -67,8 +67,8 @@ class StaticInput:
         T1: Static temperature at station 1, K.
     """
 
-    p1: float   # Pa
-    T1: float   # K
+    p1: float  # Pa
+    T1: float  # K
 
     mode = Mode.STATIC
 
@@ -87,7 +87,7 @@ class RecoveryInput:
         T_rec: Probe recovery temperature, K.
     """
 
-    p1: float     # Pa
+    p1: float  # Pa
     T_rec: float  # K
 
     mode = Mode.RECOVERY
@@ -110,8 +110,8 @@ class Meter:
             A constant for now; a correlation or model may replace it later.
     """
 
-    beta: float = 0.0   # d/D; 0 = infinite upstream area
-    Cd: float = 1.0     # actual / ideal mass flow
+    beta: float = 0.0  # d/D; 0 = infinite upstream area
+    Cd: float = 1.0  # actual / ideal mass flow
 
 
 @dataclass(frozen=True, slots=True)
@@ -136,4 +136,4 @@ class TemperatureProbe:
             Mach and Reynolds number may replace it later.
     """
 
-    r: float = 1.0   # (h_rec - h1) / (h0 - h1)
+    r: float = 1.0  # (h_rec - h1) / (h0 - h1)

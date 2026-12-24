@@ -1,0 +1,57 @@
+# Contributing to chokedflow
+
+Thank you for your interest. Bug reports, reference data, and pull requests
+are welcome.
+
+## Reporting problems
+
+Open an issue using the bug-report template. The most useful reports include
+a minimal example (fluid, backend, inputs), the returned status and values,
+your versions, and, for a result that looks wrong, the value you expected and
+its source.
+
+## Development setup
+
+```bash
+git clone https://github.com/KaitoDurkee/chokedflow.git
+cd chokedflow
+python -m pip install -e ".[test,coolprop,dev]"
+pre-commit install
+```
+
+`pre-commit install` runs ruff (lint and format) and basic file checks on
+every commit.
+
+## Workflow
+
+1. Create a branch from `main`: `feature/...`, `fix/...`, `docs/...`,
+   `test/...`, or `chore/...`.
+2. Write or update tests first where practical; confirm they fail for the
+   right reason.
+3. Implement until the tests pass: `python -m pytest -rs`.
+4. Check style: `ruff check .` and `ruff format --check .`.
+5. Add an entry under "Unreleased" in `CHANGELOG.md`.
+6. Open a pull request using the template. CI must pass before merging.
+
+## Code conventions
+
+- **Numerical kernel** (`backends/`, `groups.py`, `states.py`, `solvers/`,
+  `_numerics.py`): plain floats and fixed records, integer status codes, no
+  exceptions in normal operation, and no global state. Failed results are
+  NaN-filled using the sentinels in `backends/protocol.py` and `groups.py`.
+- **Facade** (`api.py`, `fluid.py`, I/O): Pythonic conveniences; may raise
+  for configuration errors.
+- Crash guards belong at function entry; physical validity checks belong in
+  `validation.py`, behind the requested check level.
+- Molar SI units throughout; units appear in docstrings and comments.
+- Strings use single quotes; docstrings use triple double quotes in Google
+  style. Docstrings state the formulas they implement and do not rely on
+  external documents.
+- New status codes and mode values are appended, never renumbered.
+
+## Tests
+
+- Prefer exact or closed-form references: e.g., the ideal-gas backend
+  and the toy backends in `tests/toy_backends.py`.
+- Check analytic derivatives against central finite differences.
+- Check iteration counts where quadratic convergence is expected.

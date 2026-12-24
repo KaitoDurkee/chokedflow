@@ -20,10 +20,13 @@ from chokedflow.backends.ideal import R_UNIVERSAL, IdealGasBackend
 from chokedflow.groups import derived
 from chokedflow.options import SolverOptions
 from chokedflow.solvers.stagnation import (
-    critical_flow_function, initial_guess, jacobian, residuals, solve_sonic,
+    critical_flow_function,
+    initial_guess,
+    jacobian,
+    residuals,
+    solve_sonic,
 )
 from chokedflow.status import Status
-
 from toy_backends import FailingBackend, NaNGroupBackend, VirialBackend
 
 PURE = (1.0,)
@@ -41,9 +44,9 @@ VIRIAL_CASES = [
     (-1.0e-4, 3.0e6, 6),
 ]
 
-REL = 1e-13       # closed-form comparisons
-REL_FD = 1e-7     # finite-difference comparisons
-REL_BRUTE = 1e-11 # brute-force C* (observed agreement ~1e-13 or better)
+REL = 1e-13  # closed-form comparisons
+REL_FD = 1e-7  # finite-difference comparisons
+REL_BRUTE = 1e-11  # brute-force C* (observed agreement ~1e-13 or better)
 
 
 def _ideal(gamma):
@@ -51,7 +54,9 @@ def _ideal(gamma):
 
 
 def _ideal_cstar(gamma):
-    return math.sqrt(gamma) * (2.0 / (gamma + 1.0)) ** ((gamma + 1.0) / (2.0 * (gamma - 1.0)))
+    return math.sqrt(gamma) * (2.0 / (gamma + 1.0)) ** (
+        (gamma + 1.0) / (2.0 * (gamma - 1.0))
+    )
 
 
 def _stagnation(backend, p0, T0, rho0):
@@ -80,6 +85,7 @@ def _virial_setup(B, p0):
 # Independent reference: brute-force maximum of the mass flux on the isentrope
 # ---------------------------------------------------------------------------
 
+
 def _rho_on_isentrope(backend, T, sigma0, rho_start):
     """Newton in ln(rho) for S(T, rho) = sigma0, using D_delta S = -B."""
     v = math.log(rho_start)
@@ -97,6 +103,7 @@ def _brute_force_cstar(backend, p0, T0, sigma0, h0_R, rho0):
 
     Golden-section search in T; independent of the sonic-state residuals.
     """
+
     def cstar_at(T):
         rho = _rho_on_isentrope(backend, T, sigma0, rho0)
         d, _ = _derived_at(backend, (math.log(T), math.log(rho)))
@@ -123,25 +130,28 @@ def _brute_force_cstar(backend, p0, T0, sigma0, h0_R, rho0):
 # initial_guess
 # ---------------------------------------------------------------------------
 
+
 @pytest.mark.parametrize('gamma', GAMMAS)
 def test_initial_guess_ideal_closed_form(gamma):
     rho0 = P0 / (R * T0)
     lnT, lnrho = initial_guess(T0, rho0, gamma)
     assert math.exp(lnT) == pytest.approx(2.0 * T0 / (gamma + 1.0), rel=REL)
     assert math.exp(lnrho) == pytest.approx(
-        rho0 * (2.0 / (gamma + 1.0)) ** (1.0 / (gamma - 1.0)), rel=REL)
+        rho0 * (2.0 / (gamma + 1.0)) ** (1.0 / (gamma - 1.0)), rel=REL
+    )
 
 
 # ---------------------------------------------------------------------------
 # residuals and jacobian
 # ---------------------------------------------------------------------------
 
+
 @pytest.mark.parametrize('gamma', GAMMAS)
 def test_residuals_zero_at_ideal_sonic_state(gamma):
     be = _ideal(gamma)
     rho0 = P0 / (R * T0)
     sigma0, h0_R, W0 = _stagnation(be, P0, T0, rho0)
-    x = initial_guess(T0, rho0, W0)          # exact for an ideal gas
+    x = initial_guess(T0, rho0, W0)  # exact for an ideal gas
     d, T = _derived_at(be, x)
     F1, F2 = residuals(d, T, sigma0, h0_R, T0)
     assert abs(F1) < 1e-12
@@ -163,7 +173,12 @@ def _jacobian_fd_check(backend, sigma0, h0_R, x):
         xm[j] -= h
         Fp, Fm = F(xp), F(xm)
         cols.append(((Fp[0] - Fm[0]) / (2 * h), (Fp[1] - Fm[1]) / (2 * h)))
-    fd = (cols[0][0], cols[1][0], cols[0][1], cols[1][1])   # (J11, J12, J21, J22)
+    fd = (
+        cols[0][0],
+        cols[1][0],
+        cols[0][1],
+        cols[1][1],
+    )  # (J11, J12, J21, J22)
     scale = max(1.0, max(abs(v) for v in J))
     for name, a, b in zip(('J11', 'J12', 'J21', 'J22'), J, fd):
         assert abs(a - b) <= REL_FD * scale, name
@@ -175,7 +190,9 @@ def test_jacobian_vs_fd_ideal(gamma):
     rho0 = P0 / (R * T0)
     sigma0, h0_R, W0 = _stagnation(be, P0, T0, rho0)
     lnT, lnrho = initial_guess(T0, rho0, W0)
-    _jacobian_fd_check(be, sigma0, h0_R, (lnT + 0.05, lnrho - 0.1))   # off the solution
+    _jacobian_fd_check(
+        be, sigma0, h0_R, (lnT + 0.05, lnrho - 0.1)
+    )  # off the solution
 
 
 @pytest.mark.parametrize('B, p0, n_max', VIRIAL_CASES)
@@ -189,15 +206,18 @@ def test_jacobian_vs_fd_virial(B, p0, n_max):
 # critical_flow_function
 # ---------------------------------------------------------------------------
 
+
 def test_critical_flow_function_formula():
     g_star, T0_, p0 = 3.2e9, 290.0, 4.0e6
     assert critical_flow_function(R, g_star, T0_, p0) == pytest.approx(
-        R * math.sqrt(g_star * T0_) / p0, rel=1e-15)
+        R * math.sqrt(g_star * T0_) / p0, rel=1e-15
+    )
 
 
 # ---------------------------------------------------------------------------
 # solve_sonic: ideal gas
 # ---------------------------------------------------------------------------
+
 
 @pytest.mark.parametrize('gamma', GAMMAS)
 def test_solve_sonic_ideal_closed_form(gamma):
@@ -205,12 +225,15 @@ def test_solve_sonic_ideal_closed_form(gamma):
     rho0 = P0 / (R * T0)
     sigma0, h0_R, W0 = _stagnation(be, P0, T0, rho0)
     status, x, d, n, Fnorm = solve_sonic(
-        be, PURE, sigma0, h0_R, T0, initial_guess(T0, rho0, W0), OPTS)
+        be, PURE, sigma0, h0_R, T0, initial_guess(T0, rho0, W0), OPTS
+    )
     assert status == Status.OK
-    assert n <= 1                  # the ideal-gas guess is already the solution
+    assert n <= 1  # the ideal-gas guess is already the solution
     assert Fnorm < OPTS.tol_F
     assert math.exp(x[0]) == pytest.approx(2.0 * T0 / (gamma + 1.0), rel=REL)
-    assert critical_flow_function(R, d.g, T0, P0) == pytest.approx(_ideal_cstar(gamma), rel=REL)
+    assert critical_flow_function(R, d.g, T0, P0) == pytest.approx(
+        _ideal_cstar(gamma), rel=REL
+    )
 
 
 @pytest.mark.parametrize('gamma', GAMMAS)
@@ -221,20 +244,25 @@ def test_solve_sonic_ideal_from_poor_guess(gamma):
     sigma0, h0_R, W0 = _stagnation(be, P0, T0, rho0)
     lnT, lnrho = initial_guess(T0, rho0, W0)
     status, x, d, n, _ = solve_sonic(
-        be, PURE, sigma0, h0_R, T0, (lnT + 0.1, lnrho - 0.2), OPTS)
+        be, PURE, sigma0, h0_R, T0, (lnT + 0.1, lnrho - 0.2), OPTS
+    )
     assert status == Status.OK
-    assert critical_flow_function(R, d.g, T0, P0) == pytest.approx(_ideal_cstar(gamma), rel=REL)
+    assert critical_flow_function(R, d.g, T0, P0) == pytest.approx(
+        _ideal_cstar(gamma), rel=REL
+    )
 
 
 # ---------------------------------------------------------------------------
 # solve_sonic: non-ideal toy backend
 # ---------------------------------------------------------------------------
 
+
 @pytest.mark.parametrize('B, p0, n_max', VIRIAL_CASES)
 def test_solve_sonic_virial_matches_brute_force(B, p0, n_max):
     be, rho0, sigma0, h0_R, W0 = _virial_setup(B, p0)
     status, x, d, n, Fnorm = solve_sonic(
-        be, PURE, sigma0, h0_R, T0, initial_guess(T0, rho0, W0), OPTS)
+        be, PURE, sigma0, h0_R, T0, initial_guess(T0, rho0, W0), OPTS
+    )
     assert status == Status.OK
     assert Fnorm < OPTS.tol_F
     c_star = critical_flow_function(R, d.g, T0, p0)
@@ -248,7 +276,8 @@ def test_solve_sonic_virial_matches_brute_force(B, p0, n_max):
 def test_solve_sonic_virial_converges_quadratically(B, p0, n_max):
     be, rho0, sigma0, h0_R, W0 = _virial_setup(B, p0)
     status, _, _, n, _ = solve_sonic(
-        be, PURE, sigma0, h0_R, T0, initial_guess(T0, rho0, W0), OPTS)
+        be, PURE, sigma0, h0_R, T0, initial_guess(T0, rho0, W0), OPTS
+    )
     assert status == Status.OK
     assert 1 <= n <= n_max
 
@@ -258,7 +287,8 @@ def test_solve_sonic_returns_consistent_state(B, p0, n_max):
     """Returned Derived belongs to the returned x; the residuals there are small."""
     be, rho0, sigma0, h0_R, W0 = _virial_setup(B, p0)
     _, x, d, _, _ = solve_sonic(
-        be, PURE, sigma0, h0_R, T0, initial_guess(T0, rho0, W0), OPTS)
+        be, PURE, sigma0, h0_R, T0, initial_guess(T0, rho0, W0), OPTS
+    )
     d_fresh, T = _derived_at(be, x)
     assert d == d_fresh
     F1, F2 = residuals(d_fresh, T, sigma0, h0_R, T0)
@@ -282,12 +312,14 @@ def test_solve_sonic_step_limit():
 # solve_sonic: failure modes
 # ---------------------------------------------------------------------------
 
+
 def test_solve_sonic_not_converged():
     """max_iter = 0 evaluates the guess only; a non-ideal guess is not the root."""
     be, rho0, sigma0, h0_R, W0 = _virial_setup(5.0e-5, 20.0e6)
     opts = dataclasses.replace(OPTS, max_iter=0)
     status, x, d, n, Fnorm = solve_sonic(
-        be, PURE, sigma0, h0_R, T0, initial_guess(T0, rho0, W0), opts)
+        be, PURE, sigma0, h0_R, T0, initial_guess(T0, rho0, W0), opts
+    )
     assert status == Status.NOT_CONVERGED
     assert n == 0
     assert Fnorm >= OPTS.tol_F
@@ -295,7 +327,14 @@ def test_solve_sonic_not_converged():
 
 def test_solve_sonic_backend_error():
     status, x, d, n, Fnorm = solve_sonic(
-        FailingBackend(), PURE, 0.0, 0.0, T0, (math.log(250.0), math.log(1000.0)), OPTS)
+        FailingBackend(),
+        PURE,
+        0.0,
+        0.0,
+        T0,
+        (math.log(250.0), math.log(1000.0)),
+        OPTS,
+    )
     assert status == Status.BACKEND_ERROR
     assert all(math.isnan(v) for v in x)
     assert all(math.isnan(v) for v in d)

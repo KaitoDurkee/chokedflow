@@ -13,9 +13,13 @@ Note CoolProp's method names put delta first (d3alphar_dDelta_dTau2 is
 x = 2, y = 1, i.e. r21).
 """
 
-from typing import Sequence
+from collections.abc import Sequence
 
-from chokedflow.backends.protocol import FluidConstants, IdealGroups, ResidualGroups
+from chokedflow.backends.protocol import (
+    FluidConstants,
+    IdealGroups,
+    ResidualGroups,
+)
 from chokedflow.status import Status
 
 # Canonical chokedflow fluid id -> CoolProp fluid string
@@ -40,8 +44,9 @@ class CoolPropBackend:
         """Return cached constants."""
         raise NotImplementedError
 
-    def eval_groups(self, T: float, rho: float,
-                    z: Sequence[float]) -> tuple[Status, ResidualGroups, IdealGroups]:
+    def eval_groups(
+        self, T: float, rho: float, z: Sequence[float]
+    ) -> tuple[Status, ResidualGroups, IdealGroups]:
         """One update, then assemble fourteen groups.
 
         Pure fluids ignore z. Catch CoolProp exceptions here and return
@@ -49,6 +54,8 @@ class CoolPropBackend:
         """
         raise NotImplementedError
 
-    def saturation_pressure(self, T: float, z: Sequence[float]) -> tuple[Status, float]:
+    def saturation_pressure(
+        self, T: float, z: Sequence[float]
+    ) -> tuple[Status, float]:
         """Vapor pressure via a Q = 1, T update."""
         raise NotImplementedError

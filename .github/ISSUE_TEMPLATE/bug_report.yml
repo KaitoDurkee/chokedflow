@@ -1,0 +1,38 @@
+name: Bug report
+description: A wrong result, crash, or unexpected status
+labels: [bug]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: What you expected, and what you got instead.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Minimal example
+      description: Code or inputs that reproduce the problem (fluid, backend, pressures, temperatures).
+      render: python
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Output
+      description: Returned status and values, or the full traceback.
+      render: text
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: chokedflow, Python, CoolProp (and REFPROP if used), operating system.
+      placeholder: chokedflow 0.1.0, Python 3.13.1, CoolProp 8.1.0, Windows 11
+    validations:
+      required: true
+  - type: textarea
+    id: reference
+    attributes:
+      label: Reference values (optional)
+      description: If a result looks wrong, the value you expected and its source (standard, paper, other code).
