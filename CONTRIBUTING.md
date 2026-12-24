@@ -12,12 +12,25 @@ its source.
 
 ## Development setup
 
+With pip:
+
 ```bash
 git clone https://github.com/KaitoDurkee/chokedflow.git
 cd chokedflow
 python -m pip install -e ".[test,coolprop,dev]"
 pre-commit install
 ```
+
+Or with conda, which also installs Spyder:
+
+```bash
+conda env create -f environment-dev.yml
+conda activate chokedflow
+pre-commit install
+```
+
+Run the conda command from the repository root, because the environment
+installs the package in editable mode from the current directory.
 
 `pre-commit install` runs ruff (lint and format) and basic file checks on
 every commit.

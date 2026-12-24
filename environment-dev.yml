@@ -1,0 +1,12 @@
+# Development environment: editor, tests, and linting.
+# Users install the package with:  pip install "chokedflow[coolprop]"
+name: chokedflow-dev
+channels:
+  - conda-forge
+dependencies:
+  - python=3.13
+  - pip
+  - spyder
+  - spyder-unittest
+  - pip:
+      - -e .[test,coolprop,dev]
