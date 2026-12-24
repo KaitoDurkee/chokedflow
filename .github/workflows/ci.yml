@@ -35,3 +35,14 @@ jobs:
       - run: python -m pip install --upgrade pip
       - run: python -m pip install -e ".[test,coolprop]"
       - run: python -m pytest -rs
+
+  ci-ok:
+    name: ci-ok
+    if: always()
+    needs: [lint, test]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require every upstream job to succeed
+        if: needs.lint.result != 'success' || needs.test.result != 'success'
+        run: exit 1
+      - run: echo "All required jobs passed."
