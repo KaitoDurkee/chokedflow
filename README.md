@@ -1,3 +1,9 @@
+<p align="center">
+  <img src="https://raw.githubusercontent.com/KaitoDurkee/chokedflow/main/docs/assets/social-preview.png"
+       alt="chokedflow: real-gas choked flow through critical flow venturis, nozzles, and orifices"
+       width="640">
+</p>
+
 # chokedflow
 
 Real-gas choked flow through critical flow venturis, nozzles, and orifices.
