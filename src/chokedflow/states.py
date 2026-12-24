@@ -110,4 +110,4 @@ def rho_from_pT(
         v += dv
     # The solution never converges within opts.max_iter steps, so report
     # the last set of values
-    return (Status.NOT_CONVERGED, rho, Lr, L0, ii)
+    return (Status.NOT_CONVERGED, rho, Lr, L0, opts.max_iter)

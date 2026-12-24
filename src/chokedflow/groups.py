@@ -45,7 +45,8 @@ class Derived(NamedTuple):
     Dd_g: float
 
 
-def derived(Lr: ResidualGroups, L0: IdealGroups, T: float, rho: float) -> Derived:
+def derived(Lr: ResidualGroups, L0: IdealGroups, T: float,
+            rho: float) -> Derived:
     """Compute auxiliary groups, properties and log-derivatives at one state.
 
     Pure arithmetic on the fourteen Helmholtz groups; no EOS calls. Only the
