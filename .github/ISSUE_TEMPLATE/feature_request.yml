@@ -1,0 +1,21 @@
+name: Feature request
+description: A new fluid, input mode, model, or capability
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What do you need?
+      description: The problem you are trying to solve, not only the proposed solution.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed approach (optional)
+      description: Equations, references, or an API sketch.
+  - type: textarea
+    id: references
+    attributes:
+      label: References (optional)
+      description: Standards, papers, or data that support the request.

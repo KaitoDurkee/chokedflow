@@ -5,12 +5,16 @@ independently of) the CoolProp backend.
 """
 
 import math
-from typing import Sequence
+from collections.abc import Sequence
 
 from chokedflow.backends.ideal import R_UNIVERSAL, IdealGasBackend
 from chokedflow.backends.protocol import (
-    NAN, NAN_IDEAL, NAN_RESIDUAL,
-    FluidConstants, IdealGroups, ResidualGroups,
+    NAN,
+    NAN_IDEAL,
+    NAN_RESIDUAL,
+    FluidConstants,
+    IdealGroups,
+    ResidualGroups,
 )
 from chokedflow.status import Status
 
@@ -35,8 +39,14 @@ class VirialBackend:
     name = 'toy-virial'
     version = '1'
 
-    def __init__(self, B: float, *, M: float = 0.016, gamma: float = 1.3,
-                 R: float = R_UNIVERSAL) -> None:
+    def __init__(
+        self,
+        B: float,
+        *,
+        M: float = 0.016,
+        gamma: float = 1.3,
+        R: float = R_UNIVERSAL,
+    ) -> None:
         self.fluid_id = 'toy'
         self.B = B
         self.R = R
@@ -45,8 +55,9 @@ class VirialBackend:
     def constants(self) -> FluidConstants:
         return self._ideal.constants()
 
-    def eval_groups(self, T: float, rho: float,
-                    z: Sequence[float]) -> tuple[Status, ResidualGroups, IdealGroups]:
+    def eval_groups(
+        self, T: float, rho: float, z: Sequence[float]
+    ) -> tuple[Status, ResidualGroups, IdealGroups]:
         status, _, L0 = self._ideal.eval_groups(T, rho, z)
         if status != Status.OK:
             return (status, NAN_RESIDUAL, NAN_IDEAL)
@@ -54,7 +65,9 @@ class VirialBackend:
         Lr = ResidualGroups(b, 0.0, b, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
         return (Status.OK, Lr, L0)
 
-    def saturation_pressure(self, T: float, z: Sequence[float]) -> tuple[Status, float]:
+    def saturation_pressure(
+        self, T: float, z: Sequence[float]
+    ) -> tuple[Status, float]:
         return (Status.NO_SATURATION, NAN)
 
     def exact_rho(self, p: float, T: float) -> float:
@@ -76,14 +89,24 @@ class FailingBackend:
     fluid_id = 'toy'
 
     def constants(self) -> FluidConstants:
-        return FluidConstants(R=R_UNIVERSAL, M=0.016, T_c=NAN, p_c=NAN,
-                              T_min=0.0, T_max=math.inf, p_max=math.inf)
+        return FluidConstants(
+            R=R_UNIVERSAL,
+            M=0.016,
+            T_c=NAN,
+            p_c=NAN,
+            T_min=0.0,
+            T_max=math.inf,
+            p_max=math.inf,
+        )
 
-    def eval_groups(self, T: float, rho: float,
-                    z: Sequence[float]) -> tuple[Status, ResidualGroups, IdealGroups]:
+    def eval_groups(
+        self, T: float, rho: float, z: Sequence[float]
+    ) -> tuple[Status, ResidualGroups, IdealGroups]:
         return (Status.BACKEND_ERROR, NAN_RESIDUAL, NAN_IDEAL)
 
-    def saturation_pressure(self, T: float, z: Sequence[float]) -> tuple[Status, float]:
+    def saturation_pressure(
+        self, T: float, z: Sequence[float]
+    ) -> tuple[Status, float]:
         return (Status.BACKEND_ERROR, NAN)
 
 
@@ -109,8 +132,9 @@ class NaNGroupBackend:
     def constants(self) -> FluidConstants:
         return self._ideal.constants()
 
-    def eval_groups(self, T: float, rho: float,
-                    z: Sequence[float]) -> tuple[Status, ResidualGroups, IdealGroups]:
+    def eval_groups(
+        self, T: float, rho: float, z: Sequence[float]
+    ) -> tuple[Status, ResidualGroups, IdealGroups]:
         status, Lr, L0 = self._ideal.eval_groups(T, rho, z)
         if status != Status.OK:
             return (status, Lr, L0)
@@ -120,5 +144,7 @@ class NaNGroupBackend:
             L0 = L0._replace(**{self.field: NAN})
         return (Status.OK, Lr, L0)
 
-    def saturation_pressure(self, T: float, z: Sequence[float]) -> tuple[Status, float]:
+    def saturation_pressure(
+        self, T: float, z: Sequence[float]
+    ) -> tuple[Status, float]:
         return (Status.NO_SATURATION, NAN)

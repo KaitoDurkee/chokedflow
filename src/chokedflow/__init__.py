@@ -8,12 +8,12 @@ facade  : api.py, fluid.py, results.to_record(), io/ (Pythonic convenience;
           re-implemented per language rather than translated)
 """
 
-from chokedflow.status import Status, CheckLevel
+from chokedflow.api import solve
+from chokedflow.fluid import Fluid
 from chokedflow.inputs import StagnationInput
 from chokedflow.options import SolverOptions
 from chokedflow.results import Result
-from chokedflow.fluid import Fluid
-from chokedflow.api import solve
+from chokedflow.status import CheckLevel, Status
 
 __all__ = [
     'Status',

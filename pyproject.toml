@@ -14,8 +14,41 @@ license-files = ['LICENSE']
 [project.optional-dependencies]
 coolprop = ['CoolProp>=8.1,<9']
 test = ['pytest']
+dev = ['ruff', 'pre-commit']
 
 [tool.setuptools_scm]
 
 [tool.pytest.ini_options]
 testpaths = ['tests']
+
+[tool.ruff]
+line-length = 79
+target-version = 'py313'
+src = ['src', 'tests']
+
+[tool.ruff.format]
+quote-style = 'single'          # code strings; docstrings stay """..."""
+
+[tool.ruff.lint]
+select = [
+    'E', 'W',   # pycodestyle
+    'F',        # pyflakes
+    'I',        # import sorting
+    'B',        # bugbear
+    'UP',       # pyupgrade
+    'Q',        # quote style
+]
+
+[tool.ruff.lint.pydocstyle]
+convention = 'google'
+
+[tool.ruff.lint.flake8-quotes]
+inline-quotes = 'single'
+docstring-quotes = 'double'
+multiline-quotes = 'double'
+
+[tool.ruff.lint.isort]
+known-first-party = ['chokedflow']
+
+[tool.ruff.lint.per-file-ignores]
+'tests/*' = ['D']

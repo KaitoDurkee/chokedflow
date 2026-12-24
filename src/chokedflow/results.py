@@ -18,21 +18,23 @@ class Result:
     status: Status = Status.NOT_CONVERGED
     mode: int = 0
     # stagnation state
-    p0: float = NAN           # Pa
-    T0: float = NAN           # K
-    rho0: float = NAN         # mol/m^3
+    p0: float = NAN  # Pa
+    T0: float = NAN  # K
+    rho0: float = NAN  # mol/m^3
     # throat (sonic) state
-    T_star: float = NAN       # K
-    rho_star: float = NAN     # mol/m^3
-    p_star: float = NAN       # Pa
-    a_star: float = NAN       # m/s
-    G_star: float = NAN       # mass flux, kg/(m^2 s)
-    C_star: float = NAN       # NIST form: mdot = Cd A* C* p0 sqrt(M/(R T0))
+    T_star: float = NAN  # K
+    rho_star: float = NAN  # mol/m^3
+    p_star: float = NAN  # Pa
+    a_star: float = NAN  # m/s
+    G_star: float = NAN  # mass flux, kg/(m^2 s)
+    C_star: float = NAN  # NIST form: mdot = Cd A* C* p0 sqrt(M/(R T0))
     # solver diagnostics
     iterations: int = 0
     residual_norm: float = NAN
     checks: CheckLevel = CheckLevel.NONE
-    sat_margin_K: float = NAN      # T* - T_sat(p*), NaN if not checked/supercritical
+    sat_margin_K: float = (
+        NAN  # T* - T_sat(p*), NaN if not checked/supercritical
+    )
     # sensitivities (NaN unless requested)
     dlnCstar_dlnp0: float = NAN
     dlnCstar_dlnT0: float = NAN

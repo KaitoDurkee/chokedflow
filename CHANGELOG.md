@@ -1,0 +1,23 @@
+# Changelog
+
+All notable changes to this project are documented here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project
+uses [Semantic Versioning](https://semver.org/).
+
+## [Unreleased]
+
+### Added
+- Backend protocol with residual and ideal-gas Helmholtz groups (Bell/teqp
+  conventions, molar basis), NaN and zero sentinels
+- Calorically perfect ideal-gas backend
+- Derived properties and log-derivatives from the Helmholtz groups
+  (`groups.derived`, `mechanically_stable`, `NAN_DERIVED`)
+- `states.rho_from_pT`: density from pressure and temperature
+- Numerical helpers: `clamp`, `limit_step`, `solve_2x2` (Kahan determinant)
+- Stagnation-input sonic solver core: `initial_guess`, `residuals`,
+  `jacobian`, `solve_sonic`, `critical_flow_function`
+- Input records (`StagnationInput`, `StaticInput`, `RecoveryInput`), `Mode`
+  enum, and instrument records (`Meter`, `TemperatureProbe`)
+- Test suite with ideal-gas, constant-virial and NaN-injecting test backends
+- CI (lint and tests on Linux and Windows), pre-commit hooks, ruff
+  configuration, contribution guidelines and templates

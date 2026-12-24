@@ -14,7 +14,6 @@ from chokedflow.backends.ideal import R_UNIVERSAL, IdealGasBackend
 from chokedflow.options import SolverOptions
 from chokedflow.states import rho_from_pT
 from chokedflow.status import Status
-
 from toy_backends import FailingBackend, NaNGroupBackend, VirialBackend
 
 PURE = (1.0,)
@@ -33,9 +32,9 @@ REL_RHO = 1e-11
 # B p / (R T) up to ~0.4
 VIRIAL_CASES = [
     (5.0e-5, 1.0e6, 4),
-    (5.0e-5, 20.0e6, 6),    # strongly repulsive, Z ~ 1.3
+    (5.0e-5, 20.0e6, 6),  # strongly repulsive, Z ~ 1.3
     (-1.0e-4, 1.0e6, 4),
-    (-1.0e-4, 3.0e6, 5),    # attractive, about half the spinodal pressure
+    (-1.0e-4, 3.0e6, 5),  # attractive, about half the spinodal pressure
 ]
 
 
@@ -54,17 +53,21 @@ def _residual(backend, p, T, rho):
 # Ideal gas
 # ---------------------------------------------------------------------------
 
-@pytest.mark.parametrize('p, T', [(1.0e5, 300.0), (10.0e6, 300.0), (5.0e6, 150.0)])
+
+@pytest.mark.parametrize(
+    'p, T', [(1.0e5, 300.0), (10.0e6, 300.0), (5.0e6, 150.0)]
+)
 def test_ideal_exact_zero_iterations(ideal, p, T):
     status, rho, Lr, L0, n = rho_from_pT(ideal, R, p, T, PURE, OPTS)
     assert status == Status.OK
     assert rho == pytest.approx(p / (R * T), rel=1e-14)
-    assert n == 0          # the ideal-gas initial guess is already the root
+    assert n == 0  # the ideal-gas initial guess is already the root
 
 
 # ---------------------------------------------------------------------------
 # Non-ideal toy backend
 # ---------------------------------------------------------------------------
+
 
 @pytest.mark.parametrize('B, p, n_max', VIRIAL_CASES)
 def test_virial_matches_closed_form(B, p, n_max):
@@ -92,7 +95,7 @@ def test_residual_below_tolerance(B, p, n_max):
 
 @pytest.mark.parametrize('B, p, n_max', VIRIAL_CASES)
 def test_returned_groups_belong_to_returned_rho(B, p, n_max):
-    """No stale groups: they must equal a fresh evaluation at the returned rho."""
+    """No stale groups: they equal a fresh evaluation at the returned rho."""
     be = VirialBackend(B)
     _, rho, Lr, L0, _ = rho_from_pT(be, R, p, T_REF, PURE, OPTS)
     _, Lr_fresh, L0_fresh = be.eval_groups(T_REF, rho, PURE)
@@ -110,8 +113,13 @@ def test_returned_state_is_stable():
 # Step limiting
 # ---------------------------------------------------------------------------
 
+
 def test_step_limit_is_applied():
-    """With a tiny max_step, the solve needs at least |ln(rho*/rho0)| / max_step steps."""
+    """A tiny max_step forces many steps but still converges.
+
+    The step count must be at least |ln(rho*/rho0)| / max_step.
+
+    """
     be = VirialBackend(5.0e-5)
     p = 20.0e6
     rho0 = p / (R * T_REF)
@@ -128,8 +136,9 @@ def test_step_limit_is_applied():
 # Failure modes
 # ---------------------------------------------------------------------------
 
+
 def test_mechanically_unstable_start():
-    """B < 0 and p above the spinodal: the ideal-gas start already has Q <= 0."""
+    """p above the spinodal (B < 0): the ideal-gas start has Q <= 0."""
     be = VirialBackend(-1.0e-4)
     p = 3.0 * be.p_max(T_REF)
     status, rho, Lr, L0, n = rho_from_pT(be, R, p, T_REF, PURE, OPTS)
@@ -151,17 +160,28 @@ def test_not_converged_when_iterations_exhausted():
 
 
 def test_backend_error_propagates():
-    status, rho, Lr, L0, _ = rho_from_pT(FailingBackend(), R, 1.0e6, T_REF, PURE, OPTS)
+    status, rho, Lr, L0, _ = rho_from_pT(
+        FailingBackend(), R, 1.0e6, T_REF, PURE, OPTS
+    )
     assert status == Status.BACKEND_ERROR
     assert math.isnan(rho)
     assert all(math.isnan(v) for v in Lr)
     assert all(math.isnan(v) for v in L0)
 
 
-@pytest.mark.parametrize('p, T', [
-    (0.0, T_REF), (-1.0, T_REF), (math.nan, T_REF), (math.inf, T_REF),
-    (1.0e6, 0.0), (1.0e6, -1.0), (1.0e6, math.nan), (1.0e6, math.inf),
-])
+@pytest.mark.parametrize(
+    'p, T',
+    [
+        (0.0, T_REF),
+        (-1.0, T_REF),
+        (math.nan, T_REF),
+        (math.inf, T_REF),
+        (1.0e6, 0.0),
+        (1.0e6, -1.0),
+        (1.0e6, math.nan),
+        (1.0e6, math.inf),
+    ],
+)
 def test_invalid_input(ideal, p, T):
     status, rho, Lr, L0, n = rho_from_pT(ideal, R, p, T, PURE, OPTS)
     assert status == Status.INVALID_INPUT
@@ -175,28 +195,36 @@ def test_invalid_input(ideal, p, T):
 # CoolProp (skipped until the backend is implemented)
 # ---------------------------------------------------------------------------
 
+
 def _coolprop(fluid_id):
     pytest.importorskip('CoolProp')
     from chokedflow.backends.coolprop import CoolPropBackend
+
     try:
         return CoolPropBackend(fluid_id)
     except NotImplementedError:
         pytest.skip('CoolPropBackend not implemented yet')
 
 
-@pytest.mark.parametrize('fluid_id, cp_name, p, T', [
-    ('methane', 'Methane', 10.0e6, 300.0),
-    ('methane', 'Methane', 8.0e6, 250.0),
-    ('oxygen', 'Oxygen', 7.0e6, 220.0),
-    ('nitrogen', 'Nitrogen', 3.0e6, 300.0),
-])
+@pytest.mark.parametrize(
+    'fluid_id, cp_name, p, T',
+    [
+        ('methane', 'Methane', 10.0e6, 300.0),
+        ('methane', 'Methane', 8.0e6, 250.0),
+        ('oxygen', 'Oxygen', 7.0e6, 220.0),
+        ('nitrogen', 'Nitrogen', 3.0e6, 300.0),
+    ],
+)
 def test_coolprop_matches_reference_density(fluid_id, cp_name, p, T):
     import CoolProp.CoolProp as CP
+
     be = _coolprop(fluid_id)
     R_eos = be.constants().R
     status, rho, _, _, n = rho_from_pT(be, R_eos, p, T, PURE, OPTS)
     assert status == Status.OK
-    assert rho == pytest.approx(CP.PropsSI('Dmolar', 'P', p, 'T', T, cp_name), rel=1e-12)
+    assert rho == pytest.approx(
+        CP.PropsSI('Dmolar', 'P', p, 'T', T, cp_name), rel=1e-12
+    )
     assert n <= 8
 
 
@@ -204,8 +232,11 @@ def test_coolprop_matches_reference_density(fluid_id, cp_name, p, T):
 # NaN groups must never produce an OK result
 # ---------------------------------------------------------------------------
 
+
 @pytest.mark.parametrize('field', ['r01', 'r02'])
 def test_nan_group_never_ok(field):
     """r01 = NaN makes F and Q NaN; r02 = NaN makes Q NaN."""
-    status, rho, Lr, L0, n = rho_from_pT(NaNGroupBackend(field), R, 1.0e6, T_REF, PURE, OPTS)
+    status, rho, Lr, L0, n = rho_from_pT(
+        NaNGroupBackend(field), R, 1.0e6, T_REF, PURE, OPTS
+    )
     assert status != Status.OK

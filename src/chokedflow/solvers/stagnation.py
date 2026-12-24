@@ -15,15 +15,15 @@ the throat mass flux.
 """
 
 import math
-from typing import Sequence
+from collections.abc import Sequence
 
-from chokedflow.backends.protocol import Backend, NAN
-from chokedflow.groups import Derived, NAN_DERIVED, derived
+from chokedflow._numerics import limit_step, solve_2x2
+from chokedflow.backends.protocol import NAN, Backend
+from chokedflow.groups import NAN_DERIVED, Derived, derived
 from chokedflow.inputs import StagnationInput
 from chokedflow.options import SolverOptions
 from chokedflow.results import Result
 from chokedflow.status import Status
-from chokedflow._numerics import limit_step, solve_2x2
 
 
 def initial_guess(T0: float, rho0: float, W0: float) -> tuple[float, float]:
@@ -45,15 +45,19 @@ def initial_guess(T0: float, rho0: float, W0: float) -> tuple[float, float]:
 
     Returns:
         (ln T*, ln rho*), the starting point for solve_sonic.
+
     """
     gamma: float = W0
     ctr: float = 2.0 / (gamma + 1.0)  # T* / T0 (critical temperature ratio)
-    cdr: float = ctr**(1.0 / (gamma - 1.0))  # rho* / rho0 (critical density ratio)
+    cdr: float = ctr ** (
+        1.0 / (gamma - 1.0)
+    )  # rho* / rho0 (critical density ratio)
     return (math.log(ctr * T0), math.log(cdr * rho0))
 
 
-def residuals(d: Derived, T: float, sigma0: float,
-              h0_R: float, T_s: float) -> tuple[float, float]:
+def residuals(
+    d: Derived, T: float, sigma0: float, h0_R: float, T_s: float
+) -> tuple[float, float]:
     """Evaluate the sonic-state residuals at one candidate state.
 
         F1 = S - sigma0
@@ -72,12 +76,14 @@ def residuals(d: Derived, T: float, sigma0: float,
 
     Returns:
         (F1, F2), both dimensionless.
+
     """
     return (d.S - sigma0, (T * d.E - h0_R) / T_s)
 
 
-def jacobian(d: Derived, T: float,
-             T_s: float) -> tuple[float, float, float, float]:
+def jacobian(
+    d: Derived, T: float, T_s: float
+) -> tuple[float, float, float, float]:
     """Analytic Jacobian of the residuals with respect to (ln T, ln rho).
 
         J11 = dF1/d ln T   = C               (c_v / R)
@@ -95,15 +101,20 @@ def jacobian(d: Derived, T: float,
 
     Returns:
         (J11, J12, J21, J22), row by row.
+
     """
     T_ratio: float = T / T_s
     return (d.C, -d.B, T_ratio * (d.E - d.Dt_E), T_ratio * d.Dd_E)
 
 
 def solve_sonic(
-        backend: Backend, z: Sequence[float],
-        sigma0: float, h0_R: float, T_s: float,
-        x0: tuple[float, float], opts: SolverOptions
+    backend: Backend,
+    z: Sequence[float],
+    sigma0: float,
+    h0_R: float,
+    T_s: float,
+    x0: tuple[float, float],
+    opts: SolverOptions,
 ) -> tuple[Status, tuple[float, float], Derived, int, float]:
     """Solve for the sonic state by damped Newton iteration.
 
@@ -111,12 +122,12 @@ def solve_sonic(
     x = (ln T*, ln rho*), using the analytic Jacobian. Each Newton step is
     found with solve_2x2 and scaled by limit_step so that no component
     exceeds opts.max_step, preserving the step direction.
-    
+
     Convergence requires |F1| < opts.tol_F and |F2| < opts.tol_F, tested on
     each residual separately so that a NaN residual can never pass. The test
     is made before any step, so the returned Derived always belongs to the
     returned x. opts.tol_x is not used.
-    
+
     Args:
         backend: Property backend.
         z: Mole fractions, passed through to the backend.
@@ -126,13 +137,13 @@ def solve_sonic(
         x0: Starting point (ln T, ln rho), e.g. from initial_guess or a
             neighboring solution.
         opts: Solver options; uses tol_F, max_iter and max_step.
-    
+
     Returns:
         A tuple (status, x, d, iterations, F_norm), where x is
         (ln T*, ln rho*), d holds the derived quantities at x, iterations is
         the number of Newton steps applied, and F_norm is max(|F1|, |F2|)
         at x. Status is:
-    
+
         - Status.OK: converged.
         - Status.NOT_CONVERGED: opts.max_iter steps taken without meeting
           tol_F; x, d and F_norm are the last evaluated state.
@@ -140,8 +151,8 @@ def solve_sonic(
           x, d and F_norm are the state at which it failed.
         - Any non-OK status returned by the backend; x and F_norm are NaN
           and d is NAN_DERIVED.
+
     """
-    
     x = tuple(x0)
     for ii in range(opts.max_iter + 1):
         T: float = math.exp(x[0])
@@ -170,8 +181,9 @@ def solve_sonic(
     return (Status.NOT_CONVERGED, x, d, opts.max_iter, Fn)
 
 
-def critical_flow_function(R: float, g_star: float,
-                           T0: float, p0: float) -> float:
+def critical_flow_function(
+    R: float, g_star: float, T0: float, p0: float
+) -> float:
     """Critical flow function C* from the throat state.
 
         C* = R sqrt(g* T0) / p0,    g* = rho*^2 T* W*,
@@ -191,20 +203,29 @@ def critical_flow_function(R: float, g_star: float,
 
     Returns:
         C*, dimensionless.
+
     """
     return R * math.sqrt(g_star * T0) / p0
 
 
-def sensitivities(d0: Derived, d_star: Derived, T0: float,
-                  J: tuple[float, float, float, float],
-                  T_s: float) -> tuple[float, float]:
-    """d ln C* / d ln p0 and d ln C* / d ln T0 via the implicit function theorem."""
+def sensitivities(
+    d0: Derived,
+    d_star: Derived,
+    T0: float,
+    J: tuple[float, float, float, float],
+    T_s: float,
+) -> tuple[float, float]:
+    """Get d ln C* / d ln p0 and d ln C* / d ln T0 via implicit func. theo."""
     raise NotImplementedError
 
 
-def run(backend: Backend, z: Sequence[float],
-        inp: StagnationInput, opts: SolverOptions,
-        guess: tuple[float, float] | None = None) -> Result:
+def run(
+    backend: Backend,
+    z: Sequence[float],
+    inp: StagnationInput,
+    opts: SolverOptions,
+    guess: tuple[float, float] | None = None,
+) -> Result:
     """Full stagnation inout calculation pipeline.
 
     1. checks (if requested): input sanity, EOS range, stagnation phase
@@ -212,8 +233,10 @@ def run(backend: Backend, z: Sequence[float],
     3. initial guess (or warm-start guess)
     4. sonic Newton solve with T_s = T0
     5. C*, throat properties
-    6. checks (if requested): throat saturation margin; FULL -> max-flux cross-check
+    6. checks (if requested): throat saturation margin; FULL -> max-flux
+         cross-check
     7. sensitivities (if requested)
     8. fill Result, including provenance
+
     """
     raise NotImplementedError
