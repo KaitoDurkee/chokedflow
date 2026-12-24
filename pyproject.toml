@@ -6,7 +6,7 @@ build-backend = 'setuptools.build_meta'
 name = 'chokedflow'
 dynamic = ['version']
 description = 'Real-gas choked flow through critical flow nozzles and orifices'
-requires-python = '>=3.12'
+requires-python = '>=3.13'
 dependencies = []
 license = 'MIT'
 license-files = ['LICENSE']
