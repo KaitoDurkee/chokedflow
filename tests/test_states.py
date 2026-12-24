@@ -15,7 +15,7 @@ from chokedflow.options import SolverOptions
 from chokedflow.states import rho_from_pT
 from chokedflow.status import Status
 
-from toy_backends import FailingBackend, VirialBackend
+from toy_backends import FailingBackend, NaNGroupBackend, VirialBackend
 
 PURE = (1.0,)
 R = R_UNIVERSAL
@@ -198,3 +198,14 @@ def test_coolprop_matches_reference_density(fluid_id, cp_name, p, T):
     assert status == Status.OK
     assert rho == pytest.approx(CP.PropsSI('Dmolar', 'P', p, 'T', T, cp_name), rel=1e-12)
     assert n <= 8
+
+
+# ---------------------------------------------------------------------------
+# NaN groups must never produce an OK result
+# ---------------------------------------------------------------------------
+
+@pytest.mark.parametrize('field', ['r01', 'r02'])
+def test_nan_group_never_ok(field):
+    """r01 = NaN makes F and Q NaN; r02 = NaN makes Q NaN."""
+    status, rho, Lr, L0, n = rho_from_pT(NaNGroupBackend(field), R, 1.0e6, T_REF, PURE, OPTS)
+    assert status != Status.OK

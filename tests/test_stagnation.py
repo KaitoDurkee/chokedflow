@@ -24,7 +24,7 @@ from chokedflow.solvers.stagnation import (
 )
 from chokedflow.status import Status
 
-from toy_backends import FailingBackend, VirialBackend
+from toy_backends import FailingBackend, NaNGroupBackend, VirialBackend
 
 PURE = (1.0,)
 R = R_UNIVERSAL
@@ -300,3 +300,51 @@ def test_solve_sonic_backend_error():
     assert all(math.isnan(v) for v in x)
     assert all(math.isnan(v) for v in d)
     assert n == 0
+
+
+# ---------------------------------------------------------------------------
+# solve_sonic: NaN states must never be reported as converged
+#
+# Python's max() drops a NaN depending on argument order, so a combined norm
+# like max(|F1|, |F2|) can hide one. These cases put the NaN in either
+# residual while the other is ~0 (the start is the exact ideal-gas solution).
+# ---------------------------------------------------------------------------
+
+# r02 = NaN -> Q, W, E, F2 are NaN; S and F1 are unaffected.
+# i00 = NaN -> S and F1 are NaN; E and F2 are unaffected.
+NAN_CASES = [('r02', 'F2'), ('i00', 'F1')]
+
+
+def _nan_case(field):
+    be = NaNGroupBackend(field)
+    clean = _ideal(1.4)
+    rho0 = P0 / (R * T0)
+    sigma0, h0_R, W0 = _stagnation(clean, P0, T0, rho0)
+    return be, sigma0, h0_R, initial_guess(T0, rho0, W0)
+
+
+@pytest.mark.parametrize('field, nan_residual', NAN_CASES)
+def test_solve_sonic_nan_residual_never_ok(field, nan_residual):
+    be, sigma0, h0_R, x0 = _nan_case(field)
+    status, x, d, n, Fnorm = solve_sonic(be, PURE, sigma0, h0_R, T0, x0, OPTS)
+    assert status != Status.OK
+
+
+@pytest.mark.parametrize('field, nan_residual', NAN_CASES)
+def test_solve_sonic_nan_residual_reported_in_norm(field, nan_residual):
+    """If the solve stops on a state with a NaN residual, F_norm says so."""
+    be, sigma0, h0_R, x0 = _nan_case(field)
+    status, x, d, n, Fnorm = solve_sonic(be, PURE, sigma0, h0_R, T0, x0, OPTS)
+    assert status != Status.OK
+    if status in (Status.SINGULAR_JACOBIAN, Status.NOT_CONVERGED):
+        assert math.isnan(Fnorm)
+
+
+def test_solve_sonic_nan_with_zero_iterations():
+    """max_iter = 0: the only evaluation has a NaN residual; still not OK."""
+    be, sigma0, h0_R, x0 = _nan_case('r02')
+    opts = dataclasses.replace(OPTS, max_iter=0)
+    status, _, _, n, Fnorm = solve_sonic(be, PURE, sigma0, h0_R, T0, x0, opts)
+    assert status == Status.NOT_CONVERGED
+    assert n == 0
+    assert math.isnan(Fnorm)

@@ -85,3 +85,40 @@ class FailingBackend:
 
     def saturation_pressure(self, T: float, z: Sequence[float]) -> tuple[Status, float]:
         return (Status.BACKEND_ERROR, NAN)
+
+
+class NaNGroupBackend:
+    """Ideal gas whose evaluations report OK but contain one NaN group.
+
+    Simulates a backend fault that slips past its own status reporting, to
+    check that solvers never report convergence on a NaN state.
+
+    Args:
+        field: Name of the group to replace with NaN, e.g. 'r02' (residual)
+            or 'i00' (ideal).
+    """
+
+    name = 'toy-nan'
+    version = '1'
+    fluid_id = 'toy'
+
+    def __init__(self, field: str, *, gamma: float = 1.4) -> None:
+        self.field = field
+        self._ideal = IdealGasBackend('toy', M=0.03, gamma=gamma)
+
+    def constants(self) -> FluidConstants:
+        return self._ideal.constants()
+
+    def eval_groups(self, T: float, rho: float,
+                    z: Sequence[float]) -> tuple[Status, ResidualGroups, IdealGroups]:
+        status, Lr, L0 = self._ideal.eval_groups(T, rho, z)
+        if status != Status.OK:
+            return (status, Lr, L0)
+        if self.field in ResidualGroups._fields:
+            Lr = Lr._replace(**{self.field: NAN})
+        else:
+            L0 = L0._replace(**{self.field: NAN})
+        return (Status.OK, Lr, L0)
+
+    def saturation_pressure(self, T: float, z: Sequence[float]) -> tuple[Status, float]:
+        return (Status.NO_SATURATION, NAN)
