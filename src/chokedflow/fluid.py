@@ -10,7 +10,7 @@ from collections.abc import Sequence
 from chokedflow.backends.protocol import Backend, FluidConstants
 
 DEFAULT_BACKEND: str = 'coolprop'
-BACKENDS: tuple[str] = ('coolprop', 'ideal')
+BACKENDS: tuple[str, ...] = ('coolprop', 'ideal')
 
 
 class Fluid:
@@ -54,14 +54,15 @@ class Fluid:
                 f'backend must be one of {BACKENDS}, got {backend!r}'
             )
 
+        self.backend: Backend
         if backend_key == 'coolprop':
             from chokedflow.backends.coolprop import CoolPropBackend
 
-            self.backend: Backend = CoolPropBackend(fluid_id, **backend_kwargs)
+            self.backend = CoolPropBackend(fluid_id, **backend_kwargs)
         elif backend_key == 'ideal':
             from chokedflow.backends.ideal import IdealGasBackend
 
-            self.backend: Backend = IdealGasBackend(fluid_id, **backend_kwargs)
+            self.backend = IdealGasBackend(fluid_id, **backend_kwargs)
         else:  # every name in BACKENDS must have a branch above
             raise AssertionError(
                 f'unreachable: unhandled backend {backend_key!r}'

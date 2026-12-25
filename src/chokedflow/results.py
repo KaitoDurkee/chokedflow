@@ -99,7 +99,7 @@ class Result:
             A new dict of {column_name: value}.
 
         """
-        record: dict[str, float | int | str] = {}
+        record: dict[str, float | int | str | None] = {}
         for f in fields(self):
             name: str = f.name
             value: float | int | str | None = getattr(self, name)
