@@ -6,6 +6,10 @@ build-backend = 'setuptools.build_meta'
 name = 'chokedflow'
 dynamic = ['version']
 description = 'Real-gas choked flow through critical flow nozzles and orifices'
+readme = 'README.md'
+authors = [
+    { name = 'Kaito Durkee', email = 'chokedflow@kaitodurkee.com' },
+]
 requires-python = '>=3.13'
 dependencies = []
 license = 'MIT'
