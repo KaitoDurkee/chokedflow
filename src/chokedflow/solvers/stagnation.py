@@ -18,12 +18,14 @@ import math
 from collections.abc import Sequence
 
 from chokedflow._numerics import limit_step, solve_2x2
-from chokedflow.backends.protocol import NAN, Backend
+from chokedflow.backends.protocol import NAN, Backend, FluidConstants
 from chokedflow.groups import NAN_DERIVED, Derived, derived
 from chokedflow.inputs import StagnationInput
 from chokedflow.options import SolverOptions
 from chokedflow.results import Result
-from chokedflow.status import Status
+from chokedflow.states import rho_from_pT
+from chokedflow.status import CheckLevel, Status
+from chokedflow.validation import check_eos_range
 
 
 def initial_guess(T0: float, rho0: float, W0: float) -> tuple[float, float]:
@@ -47,11 +49,9 @@ def initial_guess(T0: float, rho0: float, W0: float) -> tuple[float, float]:
         (ln T*, ln rho*), the starting point for solve_sonic.
 
     """
-    gamma: float = W0
-    ctr: float = 2.0 / (gamma + 1.0)  # T* / T0 (critical temperature ratio)
-    cdr: float = ctr ** (
-        1.0 / (gamma - 1.0)
-    )  # rho* / rho0 (critical density ratio)
+    # W0 is the effective gamma (equals gamma exactly for an ideal gas)
+    ctr: float = 2.0 / (W0 + 1.0)  # T* / T0 (critical temperature ratio)
+    cdr: float = ctr ** (1.0 / (W0 - 1.0))  # rho* / rho0 (crit. density ratio)
     return (math.log(ctr * T0), math.log(cdr * rho0))
 
 
@@ -126,7 +126,7 @@ def solve_sonic(
     Convergence requires |F1| < opts.tol_F and |F2| < opts.tol_F, tested on
     each residual separately so that a NaN residual can never pass. The test
     is made before any step, so the returned Derived always belongs to the
-    returned x. opts.tol_x is not used.
+    returned x.
 
     Args:
         backend: Property backend.
@@ -153,7 +153,7 @@ def solve_sonic(
           and d is NAN_DERIVED.
 
     """
-    x = tuple(x0)
+    x: tuple[float, float] = (x0[0], x0[1])
     for ii in range(opts.max_iter + 1):
         T: float = math.exp(x[0])
         rho: float = math.exp(x[1])
@@ -164,7 +164,8 @@ def solve_sonic(
         F1, F2 = residuals(d, T, sigma0, h0_R, T_s)
         aF1: float = abs(F1)
         aF2: float = abs(F2)
-        Fn = max(aF1, aF2) if (aF1 == aF1 and aF2 == aF2) else NAN  # Catch NaN
+        # Catch NaNs, if one appears
+        Fn: float = max(aF1, aF2) if (aF1 == aF1 and aF2 == aF2) else NAN
         if aF1 < opts.tol_F and aF2 < opts.tol_F:  # split for NaN safety
             # Solver tolerance has been met - success!
             return (Status.OK, x, d, ii, Fn)
@@ -174,7 +175,7 @@ def solve_sonic(
         status, dx1, dx2 = solve_2x2(*jacobian(d, T, T_s), -F1, -F2)
         if status != Status.OK:
             return (status, x, d, ii, Fn)
-        dx = limit_step((dx1, dx2), opts.max_step)
+        dx: tuple[float, ...] = limit_step((dx1, dx2), opts.max_step)
         x = (x[0] + dx[0], x[1] + dx[1])
     # The solution never converges within opts.max_iter steps, so report
     # the last set of values
@@ -239,4 +240,108 @@ def run(
     8. fill Result, including provenance
 
     """
-    raise NotImplementedError
+    p0: float = inp.p0
+    T0: float = inp.T0
+
+    res: Result = Result(
+        mode=inp.mode,
+        p0=p0,
+        T0=T0,
+        checks=opts.checks,
+        backend=backend.name,
+        backend_version=backend.version,
+        fluid_id=backend.fluid_id,
+    )
+
+    if not (0.0 < p0 < math.inf and 0.0 < T0 < math.inf):
+        res.status = Status.INVALID_INPUT
+        res.message = (
+            f'p0 and T0 must be finite and positive, got p0={p0!r}, T0={T0!r}'
+        )
+        return res
+
+    # guess is (T*, rho*)
+    if guess is not None and not (
+        0.0 < guess[0] < math.inf and 0.0 < guess[1] < math.inf
+    ):
+        res.status = Status.INVALID_INPUT
+        res.message = (
+            'guess T* and rho* must be finite and positive, '
+            f'got T*={guess[0]!r}, rho*={guess[1]!r}'
+        )
+        return res
+
+    c: FluidConstants = backend.constants()
+    basic: bool = opts.checks >= CheckLevel.BASIC
+    if basic and check_eos_range(c, p0, T0) != Status.OK:
+        res.status = Status.OUT_OF_RANGE
+        res.message = (
+            'stagnation state outside EOS range: '
+            f'p0={p0!r}, T0={T0!r}; '
+            f'limits T_min={c.T_min!r}, T_max={c.T_max!r}, '
+            f'p_max={c.p_max!r}'
+        )
+        return res
+
+    # Calculate stagnation state (rho0, sigma0, h0)
+    status, rho0, Lr, L0, _ = rho_from_pT(backend, c.R, p0, T0, z, opts)
+    if status != Status.OK:
+        res.status = status
+        res.message = (
+            f'stagnation density solve failed ({status.name}) at '
+            f'p0={p0!r}, T0={T0!r}'
+        )
+        return res
+
+    d0: Derived = derived(Lr, L0, T0, rho0)
+    sigma0: float = d0.S  # dimensionless, s0/R
+    h0_R: float = T0 * d0.H  # K, h0/R
+    x0: tuple[float, float]
+    if guess is not None:
+        x0 = (math.log(guess[0]), math.log(guess[1]))
+    else:
+        x0 = initial_guess(T0, rho0, d0.W)
+
+    # Calculate throat static state (T*, rho*, p*)
+    status, x, d, n, Fn = solve_sonic(backend, z, sigma0, h0_R, T0, x0, opts)
+    res.iterations = n
+    res.residual_norm = Fn
+    if status != Status.OK:
+        res.status = status
+        res.message = (
+            f'sonic solve failed ({status.name}) after {n} iterations, '
+            f'residual {Fn:.3g}'
+        )
+        return res
+
+    T_star: float = math.exp(x[0])  # K
+    rho_star: float = math.exp(x[1])  # mol/m^3
+    p_star: float = rho_star * c.R * T_star * d.Z  # Pa
+    a_star: float = math.sqrt(d.W * c.R * T_star / c.M)  # m/s
+    C_star: float = critical_flow_function(c.R, d.g, T0, p0)  # dimensionless
+
+    # Save results
+    res.rho0 = rho0  # mol/m^3, stagnation density
+    res.T_star = T_star  # K, throat static temperature
+    res.rho_star = rho_star  # mol/m^3, throat static molar density
+    res.p_star = p_star  # Pa, throat static pressure
+    res.a_star = a_star  # m/s, throat frozen composition sound speed
+    res.G_star = rho_star * c.M * a_star  # kg/(m^2-s), throat mass flux
+    res.C_star = C_star  # dimensionless, critical flow function
+    res.status = Status.OK
+
+    # Construct message (zero or more parts)
+    notes: list[str] = []
+    if basic and check_eos_range(c, p_star, T_star) != Status.OK:
+        res.status = Status.OUT_OF_RANGE
+        notes.append(
+            'throat state outside EOS range: '
+            f'p*={p_star!r}, T*={T_star!r}; '
+            f'limits T_min={c.T_min!r}, T_max={c.T_max!r}, '
+            f'p_max={c.p_max!r}'
+        )
+    if opts.sensitivities:
+        notes.append('sensitivities not implemented yet')
+    res.message = '; '.join(notes)
+
+    return res

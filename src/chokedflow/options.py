@@ -20,8 +20,6 @@ class SolverOptions:
     Attributes:
         tol_F: Convergence tolerance on each residual (infinity norm).
             Residuals are dimensionless, so this is a relative tolerance.
-        tol_x: Step tolerance in log variables. Reserved; the current
-            solvers converge on tol_F alone.
         max_iter: Maximum number of Newton steps. 0 evaluates the
             starting point only.
         max_step: Largest allowed change per step in each log variable,
@@ -33,8 +31,7 @@ class SolverOptions:
     """
 
     tol_F: float = 1e-12  # residual infinity-norm tolerance
-    tol_x: float = 1e-12  # step infinity-norm tolerance (log variables)
     max_iter: int = 50
-    max_step: float = 0.5  # cap on |delta ln tau|, |delta ln delta| per step
+    max_step: float = 0.5  # cap on |delta ln T|, |delta ln rho| per step
     checks: CheckLevel = CheckLevel.BASIC
     sensitivities: bool = False

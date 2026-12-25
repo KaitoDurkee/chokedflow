@@ -10,6 +10,7 @@ from collections.abc import Sequence
 from chokedflow.backends.protocol import Backend, FluidConstants
 
 DEFAULT_BACKEND: str = 'coolprop'
+BACKENDS: tuple[str, ...] = ('coolprop', 'ideal')
 
 
 class Fluid:
@@ -43,14 +44,32 @@ class Fluid:
                 and gamma for the ideal-gas backend.
 
         Raises:
-            ValueError: If the fluid or backend name is unknown.
+            ValueError: If the backend name is unknown, or the backend
+                rejects fluid_id or backend_kwargs.
 
         """
-        self.fluid_id = fluid_id
-        self.z = tuple(z)
+        backend_key: str = backend.lower()
+        if backend_key not in BACKENDS:
+            raise ValueError(
+                f'backend must be one of {BACKENDS}, got {backend!r}'
+            )
+
         self.backend: Backend
-        self.constants: FluidConstants
-        raise NotImplementedError
+        if backend_key == 'coolprop':
+            from chokedflow.backends.coolprop import CoolPropBackend
+
+            self.backend = CoolPropBackend(fluid_id, **backend_kwargs)
+        elif backend_key == 'ideal':
+            from chokedflow.backends.ideal import IdealGasBackend
+
+            self.backend = IdealGasBackend(fluid_id, **backend_kwargs)
+        else:  # every name in BACKENDS must have a branch above
+            raise AssertionError(
+                f'unreachable: unhandled backend {backend_key!r}'
+            )
+        self.fluid_id: str = self.backend.fluid_id
+        self.z: tuple[float, ...] = tuple(z)
+        self.constants: FluidConstants = self.backend.constants()
 
     def __repr__(self) -> str:
         """Return a short description naming the fluid and backend."""

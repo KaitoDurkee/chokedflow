@@ -148,3 +148,48 @@ class NaNGroupBackend:
         self, T: float, z: Sequence[float]
     ) -> tuple[Status, float]:
         return (Status.NO_SATURATION, NAN)
+
+
+class LimitedBackend:
+    """Ideal gas that reports finite EOS validity limits.
+
+    The properties are exactly ideal everywhere; only constants() changes.
+    This separates the range checks from the solve: with checks off, a state
+    outside the limits still solves exactly.
+
+    Args:
+        T_min: Lower temperature limit, K.
+        T_max: Upper temperature limit, K.
+        p_max: Upper pressure limit, Pa.
+        gamma: Ratio of specific heats.
+    """
+
+    name = 'toy-limited'
+    version = '1'
+    fluid_id = 'toy'
+
+    def __init__(
+        self,
+        *,
+        T_min: float = 200.0,
+        T_max: float = 400.0,
+        p_max: float = 1.0e7,
+        gamma: float = 1.4,
+    ) -> None:
+        self._ideal = IdealGasBackend('toy', M=0.028, gamma=gamma)
+        self._constants = self._ideal.constants()._replace(
+            T_min=T_min, T_max=T_max, p_max=p_max
+        )
+
+    def constants(self) -> FluidConstants:
+        return self._constants
+
+    def eval_groups(
+        self, T: float, rho: float, z: Sequence[float]
+    ) -> tuple[Status, ResidualGroups, IdealGroups]:
+        return self._ideal.eval_groups(T, rho, z)
+
+    def saturation_pressure(
+        self, T: float, z: Sequence[float]
+    ) -> tuple[Status, float]:
+        return (Status.NO_SATURATION, NAN)

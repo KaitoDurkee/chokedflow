@@ -15,21 +15,6 @@ from chokedflow.backends.protocol import Backend, FluidConstants
 from chokedflow.status import Status
 
 
-def check_inputs_pT(p: float, T: float) -> Status:
-    """Check that a pressure and temperature are finite and positive.
-
-    Args:
-        p: Pressure, Pa.
-        T: Temperature, K.
-
-    Returns:
-        Status.OK, or Status.INVALID_INPUT if either value is not finite
-        and positive (including NaN).
-
-    """
-    raise NotImplementedError
-
-
 def check_eos_range(c: FluidConstants, p: float, T: float) -> Status:
     """Check a state against the equation of state's validity limits.
 
@@ -45,7 +30,9 @@ def check_eos_range(c: FluidConstants, p: float, T: float) -> Status:
         Status.OUT_OF_RANGE.
 
     """
-    raise NotImplementedError
+    if not (c.T_min < T < c.T_max and p < c.p_max):
+        return Status.OUT_OF_RANGE
+    return Status.OK
 
 
 def saturation_margin(

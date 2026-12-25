@@ -21,3 +21,7 @@ uses [Semantic Versioning](https://semver.org/).
 - Test suite with ideal-gas, constant-virial and NaN-injecting test backends
 - CI (lint and tests on Linux and Windows), pre-commit hooks, ruff
   configuration, contribution guidelines and templates
+- `solve()` for stagnation inputs (p0, T0): throat state, mass flux, and
+  critical flow function C*, with opt-in EOS range checks and warm starts
+- `Fluid` facade (ideal-gas backend; CoolProp to follow)
+- `Result.to_record()` for flat tabular output
