@@ -6,6 +6,8 @@ uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-25
+
 ### Added
 - Backend protocol with residual and ideal-gas Helmholtz groups (Bell/teqp
   conventions, molar basis), NaN and zero sentinels
@@ -18,9 +20,9 @@ uses [Semantic Versioning](https://semver.org/).
   `jacobian`, `solve_sonic`, `critical_flow_function`
 - Input records (`StagnationInput`, `StaticInput`, `RecoveryInput`), `Mode`
   enum, and instrument records (`Meter`, `TemperatureProbe`)
-- Test suite with ideal-gas, constant-virial and NaN-injecting test backends
+- Test suite with ideal-gas, constant-virial, and NaN-injecting test backends
 - CI (lint and tests on Linux and Windows), pre-commit hooks, ruff
-  configuration, contribution guidelines and templates
+  configuration, contribution guidelines, and templates
 - `solve()` for stagnation inputs (p0, T0): throat state, mass flux, and
   critical flow function C*, with opt-in EOS range checks and warm starts
 - `Fluid` facade (ideal-gas and CoolProp backends)
@@ -30,3 +32,6 @@ uses [Semantic Versioning](https://semver.org/).
   canonical ID, CoolProp or REFPROP name, or chemical formula
 - Sensitivities d ln C*/d ln p0 and d ln C*/d ln T0 (opt-in via
   `SolverOptions.sensitivities`), from the implicit function theorem
+
+[Unreleased]: https://github.com/KaitoDurkee/chokedflow/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/KaitoDurkee/chokedflow/releases/tag/v0.1.0
