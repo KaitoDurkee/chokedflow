@@ -25,3 +25,6 @@ uses [Semantic Versioning](https://semver.org/).
   critical flow function C*, with opt-in EOS range checks and warm starts
 - `Fluid` facade (ideal-gas backend; CoolProp to follow)
 - `Result.to_record()` for flat tabular output
+- CoolProp backend: air, argon, carbon dioxide, helium, hydrogen,
+  methane, nitrogen, nitrous oxide, oxygen, and water; fluids named by
+  canonical ID, CoolProp or REFPROP name, or chemical formula
