@@ -23,5 +23,8 @@ uses [Semantic Versioning](https://semver.org/).
   configuration, contribution guidelines and templates
 - `solve()` for stagnation inputs (p0, T0): throat state, mass flux, and
   critical flow function C*, with opt-in EOS range checks and warm starts
-- `Fluid` facade (ideal-gas backend; CoolProp to follow)
+- `Fluid` facade (ideal-gas and CoolProp backends)
 - `Result.to_record()` for flat tabular output
+- CoolProp backend: air, argon, carbon dioxide, helium, hydrogen,
+  methane, nitrogen, nitrous oxide, oxygen, and water; fluids named by
+  canonical ID, CoolProp or REFPROP name, or chemical formula

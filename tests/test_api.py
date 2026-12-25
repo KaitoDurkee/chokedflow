@@ -89,10 +89,25 @@ def test_fluid_ideal_bad_arguments():
         Fluid('nitrogen', backend='ideal', M=0.028, gamma=0.9)
 
 
-@pytest.mark.skip(reason='CoolProp backend not implemented yet')
 def test_fluid_default_backend_is_coolprop():
     pytest.importorskip('CoolProp')
-    assert Fluid('methane').backend.name == 'coolprop'
+    fluid = Fluid('methane')
+    assert fluid.backend.name == 'coolprop'
+    assert fluid.fluid_id == 'methane'
+
+
+@pytest.mark.parametrize(
+    'given, canonical',
+    [('CH4', 'methane'), ('Methane', 'methane'), ('CO2', 'carbon_dioxide')],
+)
+def test_fluid_takes_canonical_id_from_backend(given, canonical):
+    pytest.importorskip('CoolProp')
+    assert Fluid(given).fluid_id == canonical
+
+
+def test_fluid_backend_name_any_case():
+    fluid = Fluid('nitrogen', backend='Ideal', **IDEAL_KW)
+    assert fluid.backend.name == 'ideal'
 
 
 # ---------------------------------------------------------------------------

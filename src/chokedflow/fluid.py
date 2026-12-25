@@ -17,7 +17,8 @@ class Fluid:
     """A fluid paired with the property backend that evaluates it.
 
     Attributes:
-        fluid_id: Canonical chokedflow fluid identifier, e.g. 'methane'.
+        fluid_id: Fluid name or formula, e.g. 'methane', 'CH4', or
+            'CarbonDioxide'; stored as the backend's canonical ID.
         z: Mole fractions, as a tuple; (1.0,) for a pure fluid.
         backend: The constructed property backend.
         constants: Fixed fluid constants, cached from the backend.
