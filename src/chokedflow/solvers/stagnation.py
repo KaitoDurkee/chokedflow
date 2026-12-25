@@ -49,10 +49,9 @@ def initial_guess(T0: float, rho0: float, W0: float) -> tuple[float, float]:
         (ln T*, ln rho*), the starting point for solve_sonic.
 
     """
+    # W0 is the effective gamma (equals gamma exactly for an ideal gas)
     ctr: float = 2.0 / (W0 + 1.0)  # T* / T0 (critical temperature ratio)
-    cdr: float = ctr ** (
-        1.0 / (W0 - 1.0)
-    )  # rho* / rho0 (critical density ratio)
+    cdr: float = ctr ** (1.0 / (W0 - 1.0))  # rho* / rho0 (crit. density ratio)
     return (math.log(ctr * T0), math.log(cdr * rho0))
 
 
@@ -154,7 +153,7 @@ def solve_sonic(
           and d is NAN_DERIVED.
 
     """
-    x = tuple(x0)
+    x: tuple[float, float] = (x0[0], x0[1])
     for ii in range(opts.max_iter + 1):
         T: float = math.exp(x[0])
         rho: float = math.exp(x[1])
@@ -165,7 +164,8 @@ def solve_sonic(
         F1, F2 = residuals(d, T, sigma0, h0_R, T_s)
         aF1: float = abs(F1)
         aF2: float = abs(F2)
-        Fn = max(aF1, aF2) if (aF1 == aF1 and aF2 == aF2) else NAN  # Catch NaN
+        # Catch NaNs, if one appears
+        Fn: float = max(aF1, aF2) if (aF1 == aF1 and aF2 == aF2) else NAN
         if aF1 < opts.tol_F and aF2 < opts.tol_F:  # split for NaN safety
             # Solver tolerance has been met - success!
             return (Status.OK, x, d, ii, Fn)
@@ -175,7 +175,7 @@ def solve_sonic(
         status, dx1, dx2 = solve_2x2(*jacobian(d, T, T_s), -F1, -F2)
         if status != Status.OK:
             return (status, x, d, ii, Fn)
-        dx = limit_step((dx1, dx2), opts.max_step)
+        dx: tuple[float, ...] = limit_step((dx1, dx2), opts.max_step)
         x = (x[0] + dx[0], x[1] + dx[1])
     # The solution never converges within opts.max_iter steps, so report
     # the last set of values
