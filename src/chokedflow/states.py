@@ -56,8 +56,7 @@ def rho_from_pT(
     the starting point is the solution, and zero steps are taken.
 
     Convergence is tested on |F| < opts.tol_F before any step, so the
-    returned groups always belong to the returned density. Because this is
-    a scalar solve, opts.tol_x is not used (not applicable).
+    returned groups always belong to the returned density.
 
     At a subcritical temperature with p above the saturation pressure, the
     result may be a metastable vapor root rather than the stable liquid.

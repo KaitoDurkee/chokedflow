@@ -126,7 +126,7 @@ def solve_sonic(
     Convergence requires |F1| < opts.tol_F and |F2| < opts.tol_F, tested on
     each residual separately so that a NaN residual can never pass. The test
     is made before any step, so the returned Derived always belongs to the
-    returned x. opts.tol_x is not used.
+    returned x.
 
     Args:
         backend: Property backend.
