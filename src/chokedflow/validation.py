@@ -9,6 +9,7 @@ Each check returns a Status, and a margin where one is meaningful. None of
 them raise.
 """
 
+import math
 from collections.abc import Sequence
 
 from chokedflow.backends.protocol import Backend, FluidConstants
@@ -27,7 +28,9 @@ def check_inputs_pT(p: float, T: float) -> Status:
         and positive (including NaN).
 
     """
-    raise NotImplementedError
+    if not (0.0 < T < math.inf and 0.0 < p < math.inf):
+        return Status.INVALID_INPUT
+    return Status.OK
 
 
 def check_eos_range(c: FluidConstants, p: float, T: float) -> Status:
@@ -45,7 +48,9 @@ def check_eos_range(c: FluidConstants, p: float, T: float) -> Status:
         Status.OUT_OF_RANGE.
 
     """
-    raise NotImplementedError
+    if not (c.T_min < T < c.T_max and p < c.p_max):
+        return Status.OUT_OF_RANGE
+    return Status.OK
 
 
 def saturation_margin(
