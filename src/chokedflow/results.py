@@ -69,7 +69,7 @@ class Result:
     rho_star: float = NAN  # mol/m^3
     p_star: float = NAN  # Pa
     a_star: float = NAN  # m/s
-    G_star: float = NAN  # mass flux, kg/(m^2 s)
+    G_star: float = NAN  # mass flux, kg/(m^2-s)
     C_star: float = NAN  # NIST form: mdot = Cd A* C* p0 sqrt(M/(R T0))
     # solver diagnostics
     iterations: int = 0

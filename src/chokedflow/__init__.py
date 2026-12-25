@@ -10,7 +10,7 @@ facade  : api.py, fluid.py, results.to_record(), io/ (Pythonic convenience;
 
 from chokedflow.api import solve
 from chokedflow.fluid import Fluid
-from chokedflow.inputs import StagnationInput
+from chokedflow.inputs import Mode, StagnationInput
 from chokedflow.options import SolverOptions
 from chokedflow.results import Result
 from chokedflow.status import CheckLevel, Status
