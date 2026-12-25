@@ -216,8 +216,61 @@ def sensitivities(
     J: tuple[float, float, float, float],
     T_s: float,
 ) -> tuple[float, float]:
-    """Get d ln C* / d ln p0 and d ln C* / d ln T0 via implicit func. theo."""
-    raise NotImplementedError
+    """Return the sensitivities of ln C* to ln p0 and ln T0.
+
+    Uses the implicit function theorem at the converged sonic state, so no
+    equation-of-state calls are needed beyond those already made. For each
+    parameter direction (a_p, a_T) = (d ln p0, d ln T0), taken as (1, 0)
+    and then (0, 1):
+
+        d ln rho0 = (Z0 a_p - B0 a_T) / Q0
+        d sigma0  = C0 a_T - B0 d ln rho0
+        d(h0/R)   = T0 [(H0 - D_tau H0) a_T + D_delta H0 d ln rho0]
+        J (du, dv) = (d sigma0, d(h0/R) / T_s)
+        d ln g*   = (-D_tau g* du + D_delta g* dv) / g*
+        d ln C*   = d ln g* / 2 + a_T / 2 - a_p
+
+    where du = d ln T* and dv = d ln rho*. The first three lines are the
+    response of the stagnation state at fixed T0 or p0; the fourth solves
+    for the response of the sonic state; the last two follow from
+    C* = R sqrt(g* T0) / p0. Because F2 = 0 at convergence, the dependence
+    of T_s on T0 does not contribute.
+
+    Args:
+        d0: Derived quantities at the stagnation state (T0, rho0).
+        d_star: Derived quantities at the converged sonic state.
+        T0: Stagnation temperature, K.
+        J: Jacobian (J11, J12, J21, J22) of the residuals with respect to
+            (ln T, ln rho) at the converged sonic state, as returned by
+            jacobian().
+        T_s: Scaling temperature used in the residuals, K (normally T0).
+
+    Returns:
+        A tuple (dlnCstar_dlnp0, dlnCstar_dlnT0). Both are NaN if the
+        Jacobian is singular.
+
+    """
+    # solve for partial derivative of ln C* with respect to ln p0, at fixed T0
+    dlnrho0: float = d0.Z / d0.Q
+    dsigma0: float = -d0.B * dlnrho0
+    dh0_R: float = T0 * d0.Dd_H * dlnrho0
+    status, du, dv = solve_2x2(*J, dsigma0, dh0_R / T_s)
+    if status != Status.OK:
+        return (NAN, NAN)
+    dlngstar: float = (-d_star.Dt_g * du + d_star.Dd_g * dv) / d_star.g
+    dlnCstar_dlnp0: float = 0.5 * dlngstar - 1.0
+
+    # solve for partial derivative of ln C* with respect to ln T0, at fixed p0
+    dlnrho0 = -d0.B / d0.Q
+    dsigma0 = d0.C - d0.B * dlnrho0
+    dh0_R = T0 * (d0.H - d0.Dt_H + d0.Dd_H * dlnrho0)
+    status, du, dv = solve_2x2(*J, dsigma0, dh0_R / T_s)
+    if status != Status.OK:
+        return (NAN, NAN)
+    dlngstar = (-d_star.Dt_g * du + d_star.Dd_g * dv) / d_star.g
+    dlnCstar_dlnT0: float = 0.5 * dlngstar + 0.5
+
+    return (dlnCstar_dlnp0, dlnCstar_dlnT0)
 
 
 def run(
@@ -227,17 +280,45 @@ def run(
     opts: SolverOptions,
     guess: tuple[float, float] | None = None,
 ) -> Result:
-    """Full stagnation inout calculation pipeline.
+    """Solve for the sonic state and C* from stagnation inputs (p0, T0).
 
-    1. checks (if requested): input sanity, EOS range, stagnation phase
-    2. stagnation state: rho0 from (p0, T0); sigma0 = S, h0/R = T0 H
-    3. initial guess (or warm-start guess)
-    4. sonic Newton solve with T_s = T0
-    5. C*, throat properties
-    6. checks (if requested): throat saturation margin; FULL -> max-flux
-         cross-check
-    7. sensitivities (if requested)
-    8. fill Result, including provenance
+    The pipeline is:
+
+    1. Input guards (always): p0, T0, and guess, if given, must be finite
+       and positive.
+    2. EOS range check of the stagnation state (CheckLevel.BASIC and
+       above); a state out of range stops before solving.
+    3. Stagnation state: rho0 from (p0, T0), then sigma0 = S and
+       h0/R = T0 H.
+    4. Starting point: the logarithms of guess, or the ideal-gas estimate.
+    5. Sonic Newton solve with T_s = T0.
+    6. Throat properties: T*, rho*, p* = rho* R T* Z*,
+       a* = sqrt(W* R T* / M), G* = rho* M a*, and C*.
+    7. EOS range check of the throat state (CheckLevel.BASIC and above);
+       a throat out of range is flagged but keeps its values.
+    8. Sensitivities of ln C* to ln p0 and ln T0, if opts.sensitivities
+       is set.
+
+    Physical failures never raise. Inputs, mode, check level, and
+    provenance are recorded on every result. Any solve failure leaves
+    every state property NaN, while iterations and residual_norm still
+    report the sonic solve's progress. message explains every failure and
+    is empty on a clean success.
+
+    Args:
+        backend: Property backend.
+        z: Mole fractions, passed through to the backend.
+        inp: Stagnation pressure p0 (Pa) and temperature T0 (K).
+        opts: Solver options: tolerances, iteration and step limits,
+            check level, and whether to compute sensitivities.
+        guess: Optional starting point (T*, rho*) in K and mol/m^3, such
+            as the throat state of a neighboring solution. If None, the
+            ideal-gas estimate is used.
+
+    Returns:
+        A Result. Status is OK; INVALID_INPUT for a bad p0, T0, or guess;
+        OUT_OF_RANGE if a checked state is outside the EOS limits; or the
+        status of the failed stagnation-density or sonic solve.
 
     """
     p0: float = inp.p0
@@ -341,7 +422,10 @@ def run(
             f'p_max={c.p_max!r}'
         )
     if opts.sensitivities:
-        notes.append('sensitivities not implemented yet')
-    res.message = '; '.join(notes)
+        J: tuple[float, float, float, float] = jacobian(d, T_star, T0)
+        res.dlnCstar_dlnp0, res.dlnCstar_dlnT0 = sensitivities(
+            d0, d, T0, J, T0
+        )
 
+    res.message = '; '.join(notes)
     return res
