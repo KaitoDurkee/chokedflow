@@ -42,7 +42,8 @@ every commit.
 2. Write or update tests first where practical; confirm they fail for the
    right reason.
 3. Implement until the tests pass: `python -m pytest -rs`.
-4. Check style: `ruff check .`,  `ruff format --check .`, and `mypy`.
+4. Check style and types: `ruff check .`, `ruff format --check .`, and
+   `mypy`.
 5. Add an entry under "Unreleased" in `CHANGELOG.md`.
 6. Open a pull request using the template. CI must pass before merging.
 
