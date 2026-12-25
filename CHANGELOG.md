@@ -21,8 +21,8 @@ uses [Semantic Versioning](https://semver.org/).
 - Input records (`StagnationInput`, `StaticInput`, `RecoveryInput`), `Mode`
   enum, and instrument records (`Meter`, `TemperatureProbe`)
 - Test suite with ideal-gas, constant-virial, and NaN-injecting test backends
-- CI (lint and tests on Linux and Windows), pre-commit hooks, ruff
-  configuration, contribution guidelines, and templates
+- CI (lint, type checks, and tests on Linux and Windows), pre-commit hooks,
+  ruff and mypy configuration, contribution guidelines, and templates
 - `solve()` for stagnation inputs (p0, T0): throat state, mass flux, and
   critical flow function C*, with opt-in EOS range checks and warm starts
 - `Fluid` facade (ideal-gas and CoolProp backends)
