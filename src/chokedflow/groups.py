@@ -1,4 +1,4 @@
-"""Auxiliary groups, properties and log-derivatives (pure functions).
+"""Auxiliary groups, properties, and log-derivatives (pure functions).
 
 No EOS calls: every function takes the Helmholtz groups (and T, rho) and
 returns numbers, so it can be tested in isolation and translated line by
@@ -6,7 +6,8 @@ line.
 
 Contents:
 
-- Derived: the auxiliary groups, properties and log-derivatives at a state.
+- Derived: the auxiliary groups, properties, and log-derivatives at a
+  state.
 - derived(): computes a Derived from one set of groups.
 - mechanically_stable(): tests (dp/drho)_T > 0.
 - NAN_DERIVED: NaN-filled Derived returned for failed evaluations.
@@ -29,7 +30,7 @@ from chokedflow.backends.protocol import (
 
 
 class Derived(NamedTuple):
-    """Auxiliary groups, properties and log-derivatives at one state.
+    """Auxiliary groups, properties, and log-derivatives at one state.
 
     All fields are dimensionless except g. S and H depend on the backend's
     reference state; every other field is independent of it.
@@ -83,7 +84,7 @@ class Derived(NamedTuple):
 def derived(
     Lr: ResidualGroups, L0: IdealGroups, T: float, rho: float
 ) -> Derived:
-    """Compute auxiliary groups, properties and log-derivatives at one state.
+    """Compute auxiliary groups, properties, and log-derivatives at a state.
 
     Pure arithmetic on the fourteen Helmholtz groups; no EOS calls. Only the
     temperature groups combine the ideal-gas and residual parts
@@ -98,7 +99,7 @@ def derived(
         B = 1 + r01 - r11            (dp/dT)_rho / (rho R)
         C = -Lambda^tot_20           c_v / R
 
-    from which W = Q + B^2/C, H = Z + Lambda^tot_10, E = H + W/2 and
+    from which W = Q + B^2/C, H = Z + Lambda^tot_10, E = H + W/2, and
     g = rho^2 T W. The log-derivatives follow from the closure rules
     D_tau L_xy = x L_xy + L_(x+1)y and D_delta L_xy = y L_xy + L_x(y+1).
 

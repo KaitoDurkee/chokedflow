@@ -14,28 +14,37 @@ throughout. It is intended for flow metering and propellant feed-system work,
 where ideal-gas approximations can bias mass flow by several percent at
 elevated pressure or low temperature.
 
-> **Status: pre-release (0.x).** The core solver for stagnation inputs works
-> and is tested with ideal-gas and model backends. The CoolProp backend and
-> the high-level API are in progress; interfaces may change before 0.1.0.
+> **Status: early release (0.x).** Stagnation inputs (p0, T0) are supported
+> and tested with the CoolProp and ideal-gas backends. Interfaces may still
+> change between minor versions before 1.0.
 
 ## Features
 
-- Sonic state and critical flow function from upstream stagnation conditions
+- Sonic state, throat mass flux, and critical flow function from upstream
+  stagnation conditions
 - Real-gas thermodynamics through reduced Helmholtz-energy derivatives,
   following the conventions of NIST and the teqp library (molar basis,
   natural variables T and rho)
+- CoolProp backend for air, argon, carbon dioxide, helium, hydrogen, methane,
+  nitrogen, nitrous oxide, oxygen, and water; fluids can be named by ID
+  (`'carbon_dioxide'`), CoolProp or REFPROP name, or chemical formula
+  (`'CO2'`)
 - Analytic Jacobians: Newton iterations converge quadratically, with no
   numerical derivatives
-- Explicit status codes instead of exceptions in the numerical kernel
+- Opt-in sensitivities d ln C\*/d ln p0 and d ln C\*/d ln T0 for uncertainty
+  propagation
+- Opt-in equation-of-state range checks; explicit status codes instead of
+  exceptions in the numerical kernel
 - Ideal-gas backend for closed-form checks and teaching
 
-Planned: CoolProp backend (default), upstream static and recovery-temperature
-inputs with finite inlet area, uncertainty sensitivities, discharge-coefficient
-models, CSV batch processing, and a command-line interface.
+Planned: REFPROP backend, upstream static and recovery-temperature inputs with
+finite inlet area, saturation-margin checks, discharge-coefficient models, CSV
+batch processing, and a command-line interface.
 
 ## Installation
 
-Requires Python 3.13 or newer.
+Requires Python 3.13 or newer. chokedflow is not yet on PyPI; install it from
+the repository:
 
 ```bash
 git clone https://github.com/KaitoDurkee/chokedflow.git
@@ -43,62 +52,52 @@ cd chokedflow
 python -m pip install -e ".[coolprop]"
 ```
 
-For development (tests, linting, pre-commit hooks):
-
-```bash
-python -m pip install -e ".[test,coolprop,dev]"
-pre-commit install
-```
+For development (tests, linting, pre-commit hooks), see
+[CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Example
 
-Critical flow of nitrogen, treated as an ideal gas, from a 5 MPa, 300 K
-plenum through a 1 mm throat:
+Critical flow of nitrogen from a 5 MPa, 300 K plenum through a 1 mm throat,
+as a real gas and as an ideal gas:
 
 ```python
 import math
 
-from chokedflow.backends.ideal import IdealGasBackend
-from chokedflow.groups import derived
-from chokedflow.options import SolverOptions
-from chokedflow.solvers.stagnation import (
-    critical_flow_function,
-    initial_guess,
-    solve_sonic,
-)
-from chokedflow.states import rho_from_pT
+from chokedflow import Fluid, SolverOptions, StagnationInput, solve
 
-backend = IdealGasBackend('nitrogen', M=0.0280134, gamma=1.4)
-R = backend.constants().R
-opts = SolverOptions()
-z = (1.0,)
+inp = StagnationInput(p0=5.0e6, T0=300.0)
+real = Fluid('N2')  # CoolProp backend
+ideal = Fluid('nitrogen', backend='ideal', M=0.0280134, gamma=1.4)
 
-# Stagnation state
-p0, T0 = 5.0e6, 300.0
-status, rho0, Lr, L0, _ = rho_from_pT(backend, R, p0, T0, z, opts)
-d0 = derived(Lr, L0, T0, rho0)
+for fluid in (real, ideal):
+    res = solve(fluid, inp)
+    print(fluid, res.status.name)
+    print(f'  T* = {res.T_star:.2f} K, C* = {res.C_star:.6f}')
 
-# Sonic state
-x0 = initial_guess(T0, rho0, d0.W)
-status, x, d, n, _ = solve_sonic(backend, z, d0.S, T0 * d0.H, T0, x0, opts)
+    # Ideal mass flow, Cd = 1:  mdot = Cd A* G*
+    A_star = math.pi * 1.0e-3**2 / 4
+    print(f'  mdot = {A_star * res.G_star * 1e3:.3f} g/s')
 
-C_star = critical_flow_function(R, d.g, T0, p0)
-print(status.name, f'T* = {math.exp(x[0]):.2f} K, C* = {C_star:.6f}')
-# OK T* = 250.00 K, C* = 0.684731
+# Fluid('nitrogen', backend='coolprop') OK
+#   T* = 247.82 K, C* = 0.696457
+#   mdot = 9.166 g/s
+# Fluid('nitrogen', backend='ideal') OK
+#   T* = 250.00 K, C* = 0.684731
+#   mdot = 9.011 g/s
 
-# Ideal mass flow, Cd = 1:  mdot = Cd A* C* p0 sqrt(M / (R T0))
-A_star = math.pi * 1.0e-3**2 / 4
-mdot = A_star * C_star * p0 * math.sqrt(backend.M / (R * T0))
-print(f'mdot = {mdot * 1e3:.3f} g/s')
-# mdot = 9.011 g/s
+res = solve(real, inp, SolverOptions(sensitivities=True))
+print(f'{res.dlnCstar_dlnp0:.4f}, {res.dlnCstar_dlnT0:.4f}')
+# 0.0163, -0.0671
 ```
 
-This example uses the low-level kernel functions directly. A single
-`solve()` call will replace these steps in the high-level API.
+At these conditions the ideal-gas model underestimates the mass flow by 1.7%.
+`solve()` never raises for a physical failure: check `res.status`, and
+`res.message` for the reason.
 
 ## Conventions
 
-- SI units, molar basis: density in mol/m^3, universal gas constant R
+- SI units, molar basis: density in mol/m^3, and each equation of state's own
+  gas constant R
 - C\* is defined so that `mdot = Cd * A_star * C_star * p0 * sqrt(M / (R * T0))`,
   the form used in NIST critical-flow-venturi work
 - Kernel functions return a `Status` first and never raise in normal
@@ -110,7 +109,7 @@ This example uses the low-level kernel functions directly. A single
 python -m pytest -rs
 ```
 
-Tests that need the CoolProp backend are skipped until it is available.
+Tests that need CoolProp are skipped if it is not installed.
 
 ## Contributing
 

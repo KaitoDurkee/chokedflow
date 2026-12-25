@@ -1,11 +1,12 @@
-"""chokedflow: real-gas choked flow through critical flow nozzles and orifices.
+"""chokedflow: real-gas choked flow through venturis, nozzles, and orifices.
 
-Layering
---------
-kernel  : backends/, groups.py, states.py, solvers/  (portable: floats, fixed
-          records, integer status codes, no exceptions in normal operation)
-facade  : api.py, fluid.py, results.to_record(), io/ (Pythonic convenience;
-          re-implemented per language rather than translated)
+The package has two layers:
+
+- Kernel (backends/, groups.py, states.py, solvers/, validation.py, and
+  _numerics.py): portable numerics with plain floats, fixed records, integer
+  status codes, and no exceptions in normal operation.
+- Facade (api.py, fluid.py, and Result.to_record()): Pythonic conveniences,
+  re-implemented per language rather than translated.
 """
 
 from chokedflow.api import solve

@@ -1,7 +1,7 @@
-"""Fluid handle: a fluid, its composition and a constructed backend.
+"""Fluid handle: a fluid, its composition, and a constructed backend.
 
 This is part of the Pythonic facade. Build a Fluid once and reuse it for
-every solve: it holds the backend instance, the cached fluid constants and
+every solve: it holds the backend instance, the cached fluid constants, and
 the composition z, so repeated solves pay no setup cost.
 """
 
@@ -37,9 +37,10 @@ class Fluid:
         Construction is setup, not kernel code, so failures raise.
 
         Args:
-            fluid_id: Canonical chokedflow fluid identifier, e.g. 'methane'.
+            fluid_id: Fluid name or formula, e.g. 'methane', 'CH4', or
+                'CarbonDioxide'; stored as the backend's canonical ID.
             backend: Name of the property backend: 'coolprop' (default) or
-                'ideal'.
+                'ideal', in any case.
             z: Mole fractions; (1.0,) for a pure fluid.
             **backend_kwargs: Passed to the backend's constructor, e.g. M
                 and gamma for the ideal-gas backend.

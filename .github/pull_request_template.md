@@ -15,7 +15,7 @@
 
 ## Checklist
 - [ ] Tests added or updated, written before the implementation where practical
-- [ ] `ruff check .` and `ruff format --check .` pass
+- [ ] `ruff check .`, `ruff format --check .`, and `mypy` pass
 - [ ] Docstrings updated
 - [ ] `CHANGELOG.md` updated under "Unreleased"
 

@@ -1,5 +1,6 @@
 # Development environment: editor, tests, and linting.
-# Users install the package with:  pip install "chokedflow[coolprop]"
+# Users install the package from the repository with:
+#   python -m pip install -e ".[coolprop]"
 name: chokedflow-dev
 channels:
   - conda-forge

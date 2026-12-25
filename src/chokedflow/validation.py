@@ -40,6 +40,9 @@ def saturation_margin(
 ) -> tuple[Status, float]:
     """Return the temperature margin of a state above saturation.
 
+    Not implemented yet; raises NotImplementedError. The solvers do not
+    call it.
+
     The margin is T - T_sat(p): positive for superheated vapor, zero or
     negative at or inside the saturation dome.
 
@@ -70,7 +73,10 @@ def crosscheck_max_flux(
 ) -> tuple[Status, float]:
     """Recompute C* independently and compare it with the solver's value.
 
-    Used at CheckLevel.FULL. Maximizes the mass flux rho u, with
+    Not implemented yet; raises NotImplementedError. The solvers do not
+    call it.
+
+    Intended for CheckLevel.FULL. Maximizes the mass flux rho u, with
     u = sqrt(2 (h0 - h) / M), over temperature along the stagnation
     isentrope, without using the sonic-state residuals. Agreement confirms
     both the solve and the sound-speed formula.

@@ -136,7 +136,7 @@ def solve_sonic(
         T_s: Scaling temperature for F2, K (normally T0).
         x0: Starting point (ln T, ln rho), e.g. from initial_guess or a
             neighboring solution.
-        opts: Solver options; uses tol_F, max_iter and max_step.
+        opts: Solver options; uses tol_F, max_iter, and max_step.
 
     Returns:
         A tuple (status, x, d, iterations, F_norm), where x is
@@ -146,9 +146,9 @@ def solve_sonic(
 
         - Status.OK: converged.
         - Status.NOT_CONVERGED: opts.max_iter steps taken without meeting
-          tol_F; x, d and F_norm are the last evaluated state.
+          tol_F; x, d, and F_norm are the last evaluated state.
         - Status.SINGULAR_JACOBIAN: the Newton system could not be solved;
-          x, d and F_norm are the state at which it failed.
+          x, d, and F_norm are the state at which it failed.
         - Any non-OK status returned by the backend; x and F_norm are NaN
           and d is NAN_DERIVED.
 
@@ -197,7 +197,7 @@ def critical_flow_function(
     sqrt(gamma) (2 / (gamma + 1)) ** ((gamma + 1) / (2 (gamma - 1))).
 
     Args:
-        R: Universal gas constant used by the backend, J/(mol-K).
+        R: Gas constant of the backend's equation of state, J/(mol-K).
         g_star: Mass-flux group at the throat; g* > 0 assumed.
         T0: Stagnation temperature, K.
         p0: Stagnation pressure, Pa.

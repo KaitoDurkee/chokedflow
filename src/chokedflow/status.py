@@ -1,7 +1,7 @@
 """Status codes and check levels shared by every kernel function.
 
 Both are IntEnums so that their values map one-to-one onto C enums, Fortran
-parameters and MATLAB constants, and can be stored in output files. Values
+parameters, and MATLAB constants, and can be stored in output files. Values
 are part of the public specification: never renumber or reuse one (i.e., only
 append new members).
 """
@@ -50,19 +50,21 @@ class Status(IntEnum):
 class CheckLevel(IntEnum):
     """How much validation a solve performs beyond the solve itself.
 
-    Convergence is always checked, whatever the level. Higher levels add
-    physical-validity checks at a small cost; the level used is recorded in
-    each result.
+    Convergence and input guards (finite, positive inputs) are always
+    checked, whatever the level. Higher levels add physical-validity checks
+    at a small cost; the level used is recorded in each result.
 
     Attributes:
         NONE: Solve only.
-        BASIC: Also check inputs, equation-of-state range, and the
-            saturation margin at the stagnation and throat states.
-        FULL: BASIC plus independent cross-checks, such as recomputing C*
-            by maximizing the mass flux along the isentrope.
+        BASIC: Also check the stagnation and throat states against the
+            equation of state's validity limits. Saturation-margin checks
+            are planned for this level.
+        FULL: Reserved for independent cross-checks, such as recomputing
+            C* by maximizing the mass flux along the isentrope. Currently
+            the same as BASIC.
 
     """
 
-    NONE = 0  # solve only (convergence is always checked)
-    BASIC = 1  # inputs, EOS range, saturation margin at stagnation and throat
-    FULL = 2  # BASIC + independent cross-checks (e.g. max-flux C*)
+    NONE = 0  # solve only (convergence and input guards are always checked)
+    BASIC = 1  # EOS range at the stagnation and throat states
+    FULL = 2  # reserved for cross-checks; currently the same as BASIC

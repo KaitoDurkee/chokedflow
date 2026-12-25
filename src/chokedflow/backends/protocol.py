@@ -2,8 +2,8 @@
 
 Conventions follow Bell (teqp) and NIST:
 
-* Molar basis: T in K, rho in mol/m^3, R universal (J/(mol-K)), M in
-  kg/mol.
+* Molar basis: T in K, rho in mol/m^3, R in J/(mol-K) (each equation of
+  state's own value), M in kg/mol.
 * Natural variables (T, rho, z); no reducing variables in the core.
 * Helmholtz groups, first index = order in 1/T, second = order in rho:
 
@@ -28,9 +28,8 @@ from typing import NamedTuple, Protocol
 from chokedflow.status import Status
 
 # Residual group indices: by total order, then descending 1/T order
-I_R00, I_R10, I_R01, I_R20, I_R11, I_R02, I_R30, I_R21, I_R12, I_R03 = range(
-    10
-)
+I_R00, I_R10, I_R01, I_R20, I_R11 = range(5)
+I_R02, I_R30, I_R21, I_R12, I_R03 = range(5, 10)
 # Ideal-gas temperature group indices
 I_I00, I_I10, I_I20, I_I30 = range(4)
 
@@ -95,7 +94,8 @@ class FluidConstants(NamedTuple):
     SI molar units throughout.
 
     Attributes:
-        R: Universal gas constant used by the EOS, J/(mol-K).
+        R: Gas constant of the equation of state, J/(mol-K). Each EOS
+            has its own value.
         M: Molar mass, kg/mol.
         T_c: Critical temperature, K; NaN if not applicable.
         p_c: Critical pressure, Pa; NaN if not applicable.
@@ -105,7 +105,7 @@ class FluidConstants(NamedTuple):
 
     """
 
-    R: float  # universal gas constant used by the EOS, J/(mol-K)
+    R: float  # gas constant of the EOS, J/(mol-K)
     M: float  # molar mass, kg/mol
     T_c: float  # critical temperature, K (nan if not applicable)
     p_c: float  # critical pressure, Pa (nan if not applicable)
@@ -118,7 +118,7 @@ class Backend(Protocol):
     """Interface every property backend implements.
 
     Kernel methods return (status, value, ...) instead of raising, so the
-    same control flow works in C, Fortran and MATLAB ports. Composition z
+    same control flow works in C, Fortran, and MATLAB ports. Composition z
     is passed on every call (teqp style); pure fluids pass (1.0,).
 
     Attributes:

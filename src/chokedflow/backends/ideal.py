@@ -47,12 +47,13 @@ class IdealGasBackend:
     for testing the solvers.
 
     Attributes:
-        name (str): Backend identifier, 'ideal'.
-        version (str): Backend implementation version.
-        fluid_id (str): Canonical chokedflow fluid identifier.
-        M (float): Molar mass, kg/mol.
-        R (float): Universal gas constant, J/(mol-K).
-        gamma (float): Ratio of specific heats, c_p / c_v.
+        name: Backend identifier, 'ideal'.
+        version: Backend implementation version.
+        fluid_id: Fluid label; any string (no properties are looked up).
+        M: Molar mass, kg/mol.
+        R: Universal gas constant, J/(mol-K).
+        gamma: Ratio of specific heats, c_p / c_v.
+
     """
 
     name = 'ideal'
@@ -64,8 +65,8 @@ class IdealGasBackend:
         """Create the backend and precompute the constant ideal-gas groups.
 
         Args:
-            fluid_id: Canonical chokedflow fluid identifier. Used as a
-                label only (no properties are looked up).
+            fluid_id: Fluid label, recorded in results. Any string; no
+                properties are looked up.
             M: Molar mass, kg/mol. Keyword-only.
             gamma: Ratio of specific heats, c_p / c_v. Keyword-only.
             R: Universal gas constant, J/(mol-K). Defaults to the exact
@@ -102,6 +103,7 @@ class IdealGasBackend:
 
         Returns:
             Constants in SI molar units.
+
         """
         return FluidConstants(
             R=self.R,

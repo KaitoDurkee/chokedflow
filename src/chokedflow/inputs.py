@@ -26,8 +26,8 @@ class Mode(IntEnum):
     array-based ports and appear in stored output. Never renumber or reuse a
     value; append new modes only.
 
-    The lower-case member name ('stagnation', 'static', 'recovery') is the
-    text form used in CSV files and on the command line.
+    The member name ('STAGNATION', 'STATIC', or 'RECOVERY') is the text form
+    used in tabular output; Mode[name] maps it back.
 
     """
 
@@ -102,7 +102,7 @@ class RecoveryInput:
 class Meter:
     """Flow meter geometry and discharge coefficient.
 
-    Describes the restriction (critical flow venturi, nozzle or orifice), not
+    Describes the restriction (critical flow venturi, nozzle, or orifice), not
     the flow. The defaults, beta = 0 and Cd = 1, give an ideal meter fed from
     an infinite upstream area, for which the static and recovery modes
     reduce to the stagnation solve.

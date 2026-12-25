@@ -5,7 +5,7 @@ build-backend = 'setuptools.build_meta'
 [project]
 name = 'chokedflow'
 dynamic = ['version']
-description = 'Real-gas choked flow through critical flow nozzles and orifices'
+description = 'Real-gas choked flow through critical flow venturis, nozzles, and orifices'
 readme = 'README.md'
 authors = [
     { name = 'Kaito Durkee', email = 'chokedflow@kaitodurkee.com' },
@@ -18,7 +18,7 @@ license-files = ['LICENSE']
 [project.optional-dependencies]
 coolprop = ['CoolProp>=8.1,<9']
 test = ['pytest']
-dev = ['ruff', 'pre-commit']
+dev = ['ruff', 'mypy', 'pre-commit']
 
 [tool.setuptools_scm]
 
@@ -57,3 +57,13 @@ known-first-party = ['chokedflow']
 
 [tool.ruff.lint.per-file-ignores]
 'tests/*' = ['D']
+
+[tool.mypy]
+python_version = '3.13'
+files = ['src/chokedflow']
+warn_unused_ignores = true
+warn_redundant_casts = true
+
+[[tool.mypy.overrides]]
+module = ['CoolProp', 'CoolProp.*']
+ignore_missing_imports = true
