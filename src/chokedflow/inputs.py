@@ -16,6 +16,7 @@ checks are applied by the solvers according to the requested check level.
 
 from dataclasses import dataclass
 from enum import IntEnum
+from typing import ClassVar
 
 
 class Mode(IntEnum):
@@ -53,7 +54,7 @@ class StagnationInput:
     p0: float  # Pa
     T0: float  # K
 
-    mode: Mode = Mode.STAGNATION
+    mode: ClassVar[Mode] = Mode.STAGNATION
 
 
 @dataclass(frozen=True, slots=True)
@@ -73,7 +74,7 @@ class StaticInput:
     p1: float  # Pa
     T1: float  # K
 
-    mode: Mode = Mode.STATIC
+    mode: ClassVar[Mode] = Mode.STATIC
 
 
 @dataclass(frozen=True, slots=True)
@@ -94,7 +95,7 @@ class RecoveryInput:
     p1: float  # Pa
     T_rec: float  # K
 
-    mode: Mode = Mode.RECOVERY
+    mode: ClassVar[Mode] = Mode.RECOVERY
 
 
 @dataclass(frozen=True, slots=True)
