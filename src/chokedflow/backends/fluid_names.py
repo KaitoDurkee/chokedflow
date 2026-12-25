@@ -32,7 +32,7 @@ Attributes:
 
 """
 
-# Canonical chokedflow fluid id -> CoolProp fluid string
+# Canonical chokedflow fluid ids, sorted
 FLUID_IDS: tuple[str, ...] = (
     'air',
     'argon',
@@ -47,7 +47,7 @@ FLUID_IDS: tuple[str, ...] = (
 )
 
 
-# Chemical formula -> canonical chokedflow fluid id
+# Chemical formula (sorted) -> canonical chokedflow fluid id
 FORMULAS: dict[str, str] = {
     'Ar': 'argon',
     'CH4': 'methane',
@@ -61,7 +61,7 @@ FORMULAS: dict[str, str] = {
 }
 
 
-# Lowercase word name (canonical, CoolProp, REFPROP) -> canonical chokedflow id
+# Lowercase word name (canonical, CoolProp, REFPROP; sorted) -> canonical id
 WORD_NAMES: dict[str, str] = {
     'air': 'air',
     'argon': 'argon',
