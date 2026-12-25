@@ -6,8 +6,8 @@ pressure and temperature. The functions here convert measured inputs into
 
 Conventions:
 
-- Molar basis: rho in mol/m^3, R the universal gas constant used by the
-  backend, J/(mol-K).
+- Molar basis: rho in mol/m^3, and R the gas constant of the backend's
+  equation of state, J/(mol-K).
 - Each function returns a tuple that starts with a Status. Failures are
   reported through the status, with NaN outputs, not by raising.
 - Each solved state is returned with its Helmholtz groups, so callers can
@@ -65,11 +65,11 @@ def rho_from_pT(
 
     Args:
         backend: Property backend.
-        R: Universal gas constant used by the backend, J/(mol-K).
+        R: Gas constant of the backend's equation of state, J/(mol-K).
         p: Pressure, Pa. Must be finite and > 0.
         T: Temperature, K. Must be finite and > 0.
         z: Mole fractions, passed through to the backend.
-        opts: Solver options. Uses tol_F, max_iter and max_step.
+        opts: Solver options. Uses tol_F, max_iter, and max_step.
 
     Returns:
         A tuple (status, rho, residual, ideal, iterations), where rho is
@@ -91,10 +91,10 @@ def rho_from_pT(
     if not (0.0 < p < math.inf and 0.0 < T < math.inf):
         return (Status.INVALID_INPUT, NAN, NAN_RESIDUAL, NAN_IDEAL, 0)
     # Use an initial guess of rho as if the fluid is an ideal gas
-    rho: float = p / (R * T)
-    v: float = math.log(rho)  # rho = exp(v)
+    v: float = math.log(p / (R * T))  # rho = exp(v)
+    rho: float
     for ii in range(opts.max_iter + 1):
-        rho: float = math.exp(v)
+        rho = math.exp(v)
         status, Lr, L0 = backend.eval_groups(T, rho, z)
         if status != Status.OK:
             return (status, NAN, NAN_RESIDUAL, NAN_IDEAL, ii)

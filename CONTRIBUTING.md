@@ -25,7 +25,7 @@ Or with conda, which also installs Spyder:
 
 ```bash
 conda env create -f environment-dev.yml
-conda activate chokedflow
+conda activate chokedflow-dev
 pre-commit install
 ```
 
@@ -38,7 +38,7 @@ every commit.
 ## Workflow
 
 1. Create a branch from `main`: `feature/...`, `fix/...`, `docs/...`,
-   `test/...`, or `chore/...`.
+   `test/...`, `chore/...`, or `release/...`.
 2. Write or update tests first where practical; confirm they fail for the
    right reason.
 3. Implement until the tests pass: `python -m pytest -rs`.
@@ -68,3 +68,31 @@ every commit.
   and the toy backends in `tests/toy_backends.py`.
 - Check analytic derivatives against central finite differences.
 - Check iteration counts where quadratic convergence is expected.
+
+## Releasing
+
+Releases are cut by the maintainer. Versions come from git tags through
+setuptools-scm, and GitHub releases are immutable once published, so a
+mistake is fixed with a new patch version rather than an edit.
+
+1. Create a branch `release/vX.Y.Z` from an up-to-date `main`.
+2. In `CHANGELOG.md`, rename `## [Unreleased]` to
+   `## [X.Y.Z] - YYYY-MM-DD`, add a new empty `## [Unreleased]` above it,
+   and update the comparison links at the end of the file:
+
+   ```markdown
+   [Unreleased]: https://github.com/KaitoDurkee/chokedflow/compare/vX.Y.Z...HEAD
+   [X.Y.Z]: https://github.com/KaitoDurkee/chokedflow/compare/vA.B.C...vX.Y.Z
+   ```
+
+   where `vA.B.C` is the previous release.
+3. Open a pull request titled `Release vX.Y.Z` and merge it once CI passes.
+4. On GitHub, choose **Releases → Draft a new release**. Create the tag
+   `vX.Y.Z` on publish, targeting `main`, and title the release `vX.Y.Z`.
+5. Write the release notes as one to three sentences on what the release
+   means for users, leading with anything that requires action (a
+   breaking change or deprecation), followed by the version's
+   `CHANGELOG.md` section, copied unchanged and without its heading.
+6. Save as a draft, check the rendered preview, then publish.
+7. Confirm the version locally: `git pull --tags`, reinstall with
+   `python -m pip install -e .`, and check `pip show chokedflow`.

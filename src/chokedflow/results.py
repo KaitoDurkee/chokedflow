@@ -45,7 +45,7 @@ class Result:
             NaN if the solve did not reach a finite residual.
         checks: Validation level that was applied.
         sat_margin_K: T* - T_sat(p*), K; NaN if not checked or if no
-            saturation exists.
+            saturation exists. Not computed yet.
         dlnCstar_dlnp0: Sensitivity d ln C* / d ln p0; NaN unless
             requested.
         dlnCstar_dlnT0: Sensitivity d ln C* / d ln T0; NaN unless
@@ -69,15 +69,14 @@ class Result:
     rho_star: float = NAN  # mol/m^3
     p_star: float = NAN  # Pa
     a_star: float = NAN  # m/s
-    G_star: float = NAN  # mass flux, kg/(m^2-s)
+    G_star: float = NAN  # mass flux, kg/(m^2 s)
     C_star: float = NAN  # NIST form: mdot = Cd A* C* p0 sqrt(M/(R T0))
     # solver diagnostics
     iterations: int = 0
     residual_norm: float = NAN
     checks: CheckLevel = CheckLevel.NONE
-    sat_margin_K: float = (
-        NAN  # T* - T_sat(p*), NaN if not checked/supercritical
-    )
+    # T* - T_sat(p*), K; NaN if not checked or supercritical
+    sat_margin_K: float = NAN
     # sensitivities (NaN unless requested)
     dlnCstar_dlnp0: float = NAN
     dlnCstar_dlnT0: float = NAN

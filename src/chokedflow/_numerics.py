@@ -1,15 +1,20 @@
+"""Small numerical helpers for the kernel solvers.
+
+Plain-float functions with no dependencies beyond the standard library, so
+they translate directly to other languages.
+"""
+
 import math
 
 from chokedflow.backends.protocol import NAN
 from chokedflow.status import Status
 
-SINGULAR_EPS: float = (
-    1e-14  # relative determinant threshold, ~50 machine epsilons
-)
+# Relative determinant threshold, about 50 machine epsilons
+SINGULAR_EPS: float = 1e-14
 
 
 def clamp(val: float, lo: float, hi: float) -> float:
-    """Limit x to [lo, hi]. NaN passes through unchanged."""
+    """Limit val to [lo, hi]. NaN passes through unchanged."""
     return lo if val < lo else (hi if val > hi else val)
 
 
@@ -44,7 +49,6 @@ def solve_2x2(
     condition-number test.
 
     Args:
-        Args:
         j11: Matrix entry, row 1, column 1.
         j12: Matrix entry, row 1, column 2.
         j21: Matrix entry, row 2, column 1.
