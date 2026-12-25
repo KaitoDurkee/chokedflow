@@ -25,11 +25,17 @@ from chokedflow.backends.protocol import (
 from chokedflow.status import Status
 
 # Canonical chokedflow fluid id -> CoolProp fluid string
-_FLUID_NAMES = {
-    'oxygen': 'Oxygen',
+_COOLPROP_NAMES: dict[str, str] = {
+    'air': 'Air',
+    'argon': 'Argon',
+    'carbon_dioxide': 'CarbonDioxide',
+    'helium': 'Helium',
+    'hydrogen': 'Hydrogen',
     'methane': 'Methane',
     'nitrogen': 'Nitrogen',
-    'hydrogen': 'Hydrogen',
+    'nitrous_oxide': 'NitrousOxide',
+    'oxygen': 'Oxygen',
+    'water': 'Water',
 }
 
 
