@@ -28,3 +28,5 @@ uses [Semantic Versioning](https://semver.org/).
 - CoolProp backend: air, argon, carbon dioxide, helium, hydrogen,
   methane, nitrogen, nitrous oxide, oxygen, and water; fluids named by
   canonical ID, CoolProp or REFPROP name, or chemical formula
+- Sensitivities d ln C*/d ln p0 and d ln C*/d ln T0 (opt-in via
+  `SolverOptions.sensitivities`), from the implicit function theorem

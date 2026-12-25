@@ -16,8 +16,9 @@ run(backend, z, inp, opts, guess) -> Result. Contract tested here:
   non-positive guess gives INVALID_INPUT.
 - message adds what status cannot say. Every non-OK result has a
   non-empty message (where and why it failed). An OK result has an empty
-  message unless there is something to note, such as requested
-  sensitivities that are not implemented yet. The wording is not tested.
+  message unless there is something to note. The wording is not tested.
+- Sensitivities are computed only when requested; see
+  test_sensitivities.py.
 - Nothing raises for physical failures.
 
 References: the ideal gas (closed form), and the constant-virial toy,
@@ -433,17 +434,8 @@ def test_nan_groups_never_ok(field):
 
 
 # ---------------------------------------------------------------------------
-# Sensitivities requested before they are implemented
+# Default message
 # ---------------------------------------------------------------------------
-
-
-def test_sensitivities_requested_not_implemented():
-    opts = dataclasses.replace(OPTS, sensitivities=True)
-    res = run(_ideal(1.4), PURE, StagnationInput(5.0e6, 300.0), opts)
-    assert res.status == Status.OK
-    assert math.isnan(res.dlnCstar_dlnp0)
-    assert math.isnan(res.dlnCstar_dlnT0)
-    assert 'sensitivit' in res.message.lower()
 
 
 def test_no_message_by_default():
