@@ -36,7 +36,7 @@ quote-style = 'single'          # code strings; docstrings stay """..."""
 [tool.ruff.lint]
 select = [
     'E', 'W',   # pycodestyle
-	'D',        # pydocstyle
+    'D',        # pydocstyle
     'F',        # pyflakes
     'I',        # import sorting
     'B',        # bugbear
