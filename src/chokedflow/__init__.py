@@ -19,6 +19,7 @@ __all__ = [
     'Status',
     'CheckLevel',
     'StagnationInput',
+    'Mode',
     'SolverOptions',
     'Result',
     'Fluid',
