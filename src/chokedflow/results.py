@@ -5,7 +5,8 @@ flat output schema used by CSV/JSON writers. Field names are public API:
 version the schema when they change.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
+from enum import Enum
 
 from chokedflow.status import CheckLevel, Status
 
@@ -85,7 +86,7 @@ class Result:
     fluid_id: str = ''
     message: str = ''
 
-    def to_record(self) -> dict:
+    def to_record(self) -> dict[str, float | int | str]:
         """Flatten the result to one row of tabular output.
 
         Keys are the field names, in field order. Enum fields (status,
@@ -97,7 +98,15 @@ class Result:
             A new dict of {column_name: value}.
 
         """
-        raise NotImplementedError
+        record: dict[str, float | int | str] = {}
+        for f in fields(self):
+            name: str = f.name
+            value: float | int | str = getattr(self, name)
+            if isinstance(value, Enum):
+                record[name] = value.name
+            else:
+                record[name] = value
+        return record
 
     @property
     def ok(self) -> bool:
