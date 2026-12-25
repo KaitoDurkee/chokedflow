@@ -53,7 +53,7 @@ class StagnationInput:
     p0: float  # Pa
     T0: float  # K
 
-    mode = Mode.STAGNATION
+    mode: Mode = Mode.STAGNATION
 
 
 @dataclass(frozen=True, slots=True)
@@ -73,7 +73,7 @@ class StaticInput:
     p1: float  # Pa
     T1: float  # K
 
-    mode = Mode.STATIC
+    mode: Mode = Mode.STATIC
 
 
 @dataclass(frozen=True, slots=True)
@@ -94,7 +94,7 @@ class RecoveryInput:
     p1: float  # Pa
     T_rec: float  # K
 
-    mode = Mode.RECOVERY
+    mode: Mode = Mode.RECOVERY
 
 
 @dataclass(frozen=True, slots=True)

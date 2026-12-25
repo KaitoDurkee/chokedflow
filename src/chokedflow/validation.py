@@ -9,28 +9,10 @@ Each check returns a Status, and a margin where one is meaningful. None of
 them raise.
 """
 
-import math
 from collections.abc import Sequence
 
 from chokedflow.backends.protocol import Backend, FluidConstants
 from chokedflow.status import Status
-
-
-def check_inputs_pT(p: float, T: float) -> Status:
-    """Check that a pressure and temperature are finite and positive.
-
-    Args:
-        p: Pressure, Pa.
-        T: Temperature, K.
-
-    Returns:
-        Status.OK, or Status.INVALID_INPUT if either value is not finite
-        and positive (including NaN).
-
-    """
-    if not (0.0 < T < math.inf and 0.0 < p < math.inf):
-        return Status.INVALID_INPUT
-    return Status.OK
 
 
 def check_eos_range(c: FluidConstants, p: float, T: float) -> Status:

@@ -239,4 +239,33 @@ def run(
     8. fill Result, including provenance
 
     """
-    raise NotImplementedError
+    p0: float = inp.p0
+    T0: float = inp.T0
+
+    res: Result = Result(
+        mode=inp.mode,
+        p0=p0,
+        T0=T0,
+        checks=opts.checks,
+        backend=backend.name,
+        backend_version=backend.version,
+        fluid_id=backend.fluid_id,
+    )
+
+    if not (0.0 < p0 < math.inf and 0.0 < T0 < math.inf):
+        res.status = Status.INVALID_INPUT
+        res.message = (
+            f'p0 and T0 must be finite and positive, got p0={p0!r}, T0={T0!r}'
+        )
+        return res
+
+    # guess is (T*, rho*)
+    if guess is not None and not (
+        0.0 < guess[0] < math.inf and 0.0 < guess[1] < math.inf
+    ):
+        res.status = Status.INVALID_INPUT
+        res.message = (
+            'guess T* and rho* must be finite and positive, '
+            f'got T*={guess[0]!r}, rho*={guess[1]!r}'
+        )
+        return res

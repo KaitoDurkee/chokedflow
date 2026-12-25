@@ -1,7 +1,7 @@
 """Tests for the opt-in validity checks in chokedflow.validation.
 
-Covers check_inputs_pT and check_eos_range. saturation_margin and
-crosscheck_max_flux are not yet implemented and are not tested here.
+Covers check_eos_range. saturation_margin and crosscheck_max_flux are not
+yet implemented and are not tested here.
 """
 
 import math
@@ -10,9 +10,7 @@ import pytest
 
 from chokedflow.backends.protocol import FluidConstants
 from chokedflow.status import Status
-from chokedflow.validation import check_eos_range, check_inputs_pT
-
-BAD_VALUES = [0.0, -1.0, math.nan, math.inf, -math.inf]
+from chokedflow.validation import check_eos_range
 
 LIMITED = FluidConstants(
     R=8.314462618,
@@ -32,30 +30,6 @@ UNBOUNDED = FluidConstants(
     T_max=math.inf,
     p_max=math.inf,
 )
-
-
-# ---------------------------------------------------------------------------
-# check_inputs_pT
-# ---------------------------------------------------------------------------
-
-
-@pytest.mark.parametrize('p, T', [(1.0e5, 300.0), (1.0e-3, 1.0e-3)])
-def test_inputs_ok(p, T):
-    assert check_inputs_pT(p, T) == Status.OK
-
-
-@pytest.mark.parametrize('bad', BAD_VALUES)
-def test_inputs_bad_pressure(bad):
-    assert check_inputs_pT(bad, 300.0) == Status.INVALID_INPUT
-
-
-@pytest.mark.parametrize('bad', BAD_VALUES)
-def test_inputs_bad_temperature(bad):
-    assert check_inputs_pT(1.0e5, bad) == Status.INVALID_INPUT
-
-
-def test_inputs_returns_status_type():
-    assert isinstance(check_inputs_pT(1.0e5, 300.0), Status)
 
 
 # ---------------------------------------------------------------------------

@@ -8,6 +8,7 @@ version the schema when they change.
 from dataclasses import dataclass, fields
 from enum import Enum
 
+from chokedflow.inputs import Mode
 from chokedflow.status import CheckLevel, Status
 
 SCHEMA_VERSION = 1
@@ -58,7 +59,7 @@ class Result:
     """
 
     status: Status = Status.NOT_CONVERGED
-    mode: int = 0
+    mode: Mode | None = None
     # stagnation state
     p0: float = NAN  # Pa
     T0: float = NAN  # K
@@ -86,7 +87,7 @@ class Result:
     fluid_id: str = ''
     message: str = ''
 
-    def to_record(self) -> dict[str, float | int | str]:
+    def to_record(self) -> dict[str, float | int | str | None]:
         """Flatten the result to one row of tabular output.
 
         Keys are the field names, in field order. Enum fields (status,
@@ -101,7 +102,7 @@ class Result:
         record: dict[str, float | int | str] = {}
         for f in fields(self):
             name: str = f.name
-            value: float | int | str = getattr(self, name)
+            value: float | int | str | None = getattr(self, name)
             if isinstance(value, Enum):
                 record[name] = value.name
             else:
