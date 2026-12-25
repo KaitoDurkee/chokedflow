@@ -17,6 +17,10 @@ x = 2, y = 1, i.e. Lambda^r_21 (r21), not r12.
 
 from collections.abc import Sequence
 
+import CoolProp
+from CoolProp import CoolProp as CP
+
+from chokedflow.backends.fluid_names import canonical_fluid_id
 from chokedflow.backends.protocol import (
     FluidConstants,
     IdealGroups,
@@ -42,6 +46,8 @@ _COOLPROP_NAMES: dict[str, str] = {
 class CoolPropBackend:
     """Backend protocol implementation using CoolProp.
 
+    Supports the fluids listed in chokedflow.backends.fluid_names.
+
     Attributes:
         name: Backend identifier, 'coolprop'.
         version: CoolProp version string, recorded in results.
@@ -57,7 +63,8 @@ class CoolPropBackend:
         Construction is setup, not kernel code, so failures raise.
 
         Args:
-            fluid_id: Canonical chokedflow fluid identifier, e.g. 'methane'.
+            fluid_id: Fluid name or formula, e.g. 'methane', 'Methane',
+                'CH4', or 'CarbonDioxide'; resolved to the canonical ID.
             eos: CoolProp backend string. 'HEOS' (default) uses CoolProp's
                 Helmholtz equations of state; 'REFPROP' would route the same
                 calls through REFPROP where it is installed.
@@ -67,9 +74,27 @@ class CoolPropBackend:
                 create the state.
 
         """
-        self.fluid_id = fluid_id
-        self.version = ''
-        raise NotImplementedError
+        self.fluid_id: str = canonical_fluid_id(fluid_id)
+        try:
+            self._state: CP.AbstractState = CP.AbstractState(
+                eos, _COOLPROP_NAMES[self.fluid_id]
+            )
+        except Exception as err:
+            raise ValueError(
+                f'cannot create CoolProp state with eos={eos!r}: {err}'
+            ) from err
+        self.version: str = CoolProp.__version__
+        self._constants: FluidConstants = FluidConstants(
+            R=self._state.gas_constant(),
+            M=self._state.molar_mass(),
+            T_c=self._state.T_critical(),
+            p_c=self._state.p_critical(),
+            T_min=self._state.Tmin(),
+            T_max=self._state.Tmax(),
+            p_max=self._state.pmax(),
+        )
+        # Use the triple point temperature as the lower bound for saturation
+        self._T_triple: float = self._state.Ttriple()  # K
 
     def constants(self) -> FluidConstants:
         """Return the fluid constants cached at construction.
@@ -81,7 +106,7 @@ class CoolPropBackend:
             Constants in SI molar units.
 
         """
-        raise NotImplementedError
+        return self._constants
 
     def eval_groups(
         self, T: float, rho: float, z: Sequence[float]
@@ -115,10 +140,12 @@ class CoolPropBackend:
             z: Mole fractions. Ignored for a pure fluid.
 
         Returns:
-            A tuple (status, p_sat) with p_sat in Pa. Status is
-            NO_SATURATION, with p_sat NaN, if T >= T_c; BACKEND_ERROR,
-            with p_sat NaN, if CoolProp fails (for example below the
-            triple point).
+          A tuple (status, p_sat) with p_sat in Pa. Status is OK on
+          success; INVALID_INPUT if T is not finite and positive;
+          NO_SATURATION if T >= T_c; OUT_OF_RANGE if T is below the
+          triple point, where CoolProp would extrapolate; or
+          BACKEND_ERROR if CoolProp fails. p_sat is NaN whenever
+          status is not OK.
 
         """
         raise NotImplementedError
