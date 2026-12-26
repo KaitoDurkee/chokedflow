@@ -1,10 +1,13 @@
-"""Tests for the internal numerics helpers: clamp, limit_step and solve_2x2."""
+"""Tests for the internal numerics helpers.
+
+Covers clamp, limit_step, solve_2x2, and bisect.
+"""
 
 import math
 
 import pytest
 
-from chokedflow._numerics import clamp, limit_step, solve_2x2
+from chokedflow._numerics import bisect, clamp, limit_step, solve_2x2
 from chokedflow.status import Status
 
 # ---------------------------------------------------------------------------
@@ -178,3 +181,221 @@ def test_solve_2x2_nan_matrix_is_singular(args):
 def test_solve_2x2_nan_rhs_propagates():
     status, x1, x2 = solve_2x2(2.0, 1.0, 1.0, 3.0, math.nan, 10.0)
     assert math.isnan(x1) or math.isnan(x2)
+
+
+# ---------------------------------------------------------------------------
+# bisect: finds x in the bracket [x1, x2] with f(x) = 0
+# ---------------------------------------------------------------------------
+
+
+def _counting(f):
+    """Wrap f so that the wrapper records each argument it is called with."""
+    calls: list[float] = []
+
+    def wrapped(x):
+        calls.append(x)
+        return f(x)
+
+    return wrapped, calls
+
+
+@pytest.mark.parametrize(
+    'f, x1, x2, root',
+    [
+        (lambda x: x * x - 2.0, 1.0, 2.0, math.sqrt(2.0)),  # increasing
+        (lambda x: 2.0 - x * x, 1.0, 2.0, math.sqrt(2.0)),  # decreasing
+        (lambda x: x * x - 2.0, 2.0, 1.0, math.sqrt(2.0)),  # x1 > x2
+        (lambda x: x * x - 2.0, -2.0, -1.0, -math.sqrt(2.0)),  # negative
+        (math.cos, 1.0, 2.0, 0.5 * math.pi),  # transcendental
+        (lambda x: x - 1.0e-6, 0.0, 1.0, 1.0e-6),  # small root
+        (lambda x: x - 1.0e6, 0.0, 1.0e7, 1.0e6),  # large root
+    ],
+)
+def test_bisect_finds_root(f, x1, x2, root):
+    status, x = bisect(f, x1, x2)
+    assert status == Status.OK
+    assert abs(x - root) <= 1e-12 * abs(root)
+
+
+def test_bisect_dew_line_like_residual():
+    """A steep Clausius-Clapeyron-shaped residual, as in the dew fallback."""
+    T_target: float = 87.3
+
+    def residual(T):
+        return math.exp(20.0 * (1.0 - 100.0 / T)) - math.exp(
+            20.0 * (1.0 - 100.0 / T_target)
+        )
+
+    status, T = bisect(residual, 60.0, 130.0)
+    assert status == Status.OK
+    assert T == pytest.approx(T_target, rel=1e-12)
+
+
+@pytest.mark.parametrize('rtol', [1e-3, 1e-6, 1e-9, 1e-12])
+def test_bisect_meets_rtol(rtol):
+    root: float = 1.0 / 3.0
+    status, x = bisect(lambda x: x - root, 0.0, 1.0, rtol=rtol)
+    assert status == Status.OK
+    assert abs(x - root) <= rtol * abs(root)
+
+
+def test_bisect_looser_rtol_needs_fewer_evaluations():
+    f_loose, loose = _counting(lambda x: x * x - 2.0)
+    f_tight, tight = _counting(lambda x: x * x - 2.0)
+    bisect(f_loose, 1.0, 2.0, rtol=1e-6)
+    bisect(f_tight, 1.0, 2.0, rtol=1e-12)
+    assert len(loose) < len(tight)
+
+
+def test_bisect_evaluation_count_is_logarithmic():
+    """Each endpoint once, then one call per halving of the bracket."""
+    f, calls = _counting(lambda x: x * x - 2.0)
+    status, _ = bisect(f, 1.0, 2.0, rtol=1e-12)
+    assert status == Status.OK
+    # width 1 down to about 1e-12 * sqrt(2): 40 halvings
+    assert len(calls) <= 2 + 41
+
+
+def test_bisect_evaluates_only_inside_bracket():
+    f, calls = _counting(lambda x: x * x - 2.0)
+    bisect(f, 1.0, 2.0)
+    assert all(1.0 <= x <= 2.0 for x in calls)
+
+
+@pytest.mark.parametrize(
+    'f, x1, x2, expected',
+    [
+        (lambda x: x - 1.0, 1.0, 2.0, 1.0),  # root at x1
+        (lambda x: x - 2.0, 1.0, 2.0, 2.0),  # root at x2
+        (lambda x: x - 1.5, 1.0, 2.0, 1.5),  # first midpoint is the root
+    ],
+)
+def test_bisect_exact_root_returned_exactly(f, x1, x2, expected):
+    status, x = bisect(f, x1, x2)
+    assert status == Status.OK
+    assert x == expected
+
+
+def test_bisect_exact_root_at_endpoint_stops_early():
+    f, calls = _counting(lambda x: x - 1.0)
+    bisect(f, 1.0, 2.0)
+    assert len(calls) <= 2
+
+
+def test_bisect_jump_converges_to_discontinuity():
+    """A sign change without a root still narrows to where the sign flips."""
+    c: float = 0.7
+
+    def step(x):
+        return -1.0 if x < c else 1.0
+
+    status, x = bisect(step, 0.0, 1.0)
+    assert status == Status.OK
+    assert abs(x - c) <= 1e-12 * c
+
+
+@pytest.mark.parametrize(
+    'f',
+    [
+        lambda x: x * x + 1.0,  # both ends positive
+        lambda x: -(x * x) - 1.0,  # both ends negative
+    ],
+)
+def test_bisect_no_sign_change_is_invalid(f):
+    status, x = bisect(f, 1.0, 2.0)
+    assert status == Status.INVALID_INPUT
+    assert math.isnan(x)
+
+
+def test_bisect_degenerate_bracket_without_root_is_invalid():
+    status, x = bisect(lambda x: x - 2.0, 1.0, 1.0)
+    assert status == Status.INVALID_INPUT
+    assert math.isnan(x)
+
+
+@pytest.mark.parametrize(
+    'x1, x2',
+    [
+        (math.nan, 2.0),
+        (1.0, math.nan),
+        (-math.inf, 2.0),
+        (1.0, math.inf),
+    ],
+)
+def test_bisect_non_finite_bracket_is_invalid(x1, x2):
+    status, x = bisect(lambda x: x - 1.5, x1, x2)
+    assert status == Status.INVALID_INPUT
+    assert math.isnan(x)
+
+
+@pytest.mark.parametrize('rtol', [0.0, -1e-12, math.nan, math.inf])
+def test_bisect_invalid_rtol(rtol):
+    status, x = bisect(lambda x: x - 1.5, 1.0, 2.0, rtol=rtol)
+    assert status == Status.INVALID_INPUT
+    assert math.isnan(x)
+
+
+@pytest.mark.parametrize('max_iter', [0, -1])
+def test_bisect_invalid_max_iter(max_iter):
+    status, x = bisect(lambda x: x - 1.5, 1.0, 2.0, max_iter=max_iter)
+    assert status == Status.INVALID_INPUT
+    assert math.isnan(x)
+
+
+@pytest.mark.parametrize('nan_at', ['x1', 'x2', 'interior'])
+def test_bisect_nan_from_f_is_backend_error(nan_at):
+    """A NaN residual must stop the search, never steer it."""
+
+    def f(x):
+        if (
+            (nan_at == 'x1' and x == 1.0)
+            or (nan_at == 'x2' and x == 2.0)
+            or (nan_at == 'interior' and 1.0 < x < 2.0)
+        ):
+            return math.nan
+        return x - 1.5
+
+    status, x = bisect(f, 1.0, 2.0)
+    assert status == Status.BACKEND_ERROR
+    assert math.isnan(x)
+
+
+def test_bisect_nan_late_in_search_is_backend_error():
+    def f(x):
+        return math.nan if abs(x - 0.4) < 1e-3 else x - 0.4
+
+    status, x = bisect(f, 0.0, 1.0)
+    assert status == Status.BACKEND_ERROR
+    assert math.isnan(x)
+
+
+def test_bisect_not_converged_returns_bracket_midpoint():
+    root: float = 1.0 / 3.0
+    f, calls = _counting(lambda x: x - root)
+    status, x = bisect(f, 0.0, 1.0, max_iter=3)
+    assert status == Status.NOT_CONVERGED
+    # three halvings of a unit bracket leave a width of 1/8
+    assert abs(x - root) <= 1.0 / 16.0
+    assert 0.0 < x < 1.0
+    assert len(calls) == 2 + 3
+
+
+def test_bisect_converges_at_max_iter_boundary():
+    """Exactly the halvings needed, and no more, must still report OK."""
+
+    def f(x):
+        return x - 1.0 / 3.0
+
+    counted, calls = _counting(f)
+    bisect(counted, 0.0, 1.0, rtol=1e-3)
+    n: int = len(calls) - 2  # halvings needed
+    status, _ = bisect(f, 0.0, 1.0, rtol=1e-3, max_iter=n)
+    assert status == Status.OK
+    status, _ = bisect(f, 0.0, 1.0, rtol=1e-3, max_iter=n - 1)
+    assert status == Status.NOT_CONVERGED
+
+
+def test_bisect_returns_status_and_float():
+    status, x = bisect(lambda x: x * x - 2.0, 1, 2)
+    assert type(status) is Status
+    assert type(x) is float
