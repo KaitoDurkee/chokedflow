@@ -5,6 +5,7 @@ they translate directly to other languages.
 """
 
 import math
+from collections.abc import Callable
 
 from chokedflow.backends.protocol import NAN
 from chokedflow.status import Status
@@ -82,3 +83,97 @@ def solve_2x2(
 def solve_4x4(J: tuple, b: tuple) -> tuple[Status, tuple]:
     """Gaussian elimination with partial pivoting."""
     raise NotImplementedError
+
+
+def bisect(
+    f: Callable[[float], float],
+    x1: float,
+    x2: float,
+    *,
+    rtol: float = 1e-12,
+    max_iter: int = 100,
+) -> tuple[Status, float]:
+    """Find a root of f in the bracket between x1 and x2 by bisection.
+
+    f(x1) and f(x2) must have opposite signs; x1 and x2 may be given in
+    either order. Each iteration evaluates f once, at the midpoint of the
+    bracket, and keeps the half in which the sign changes. The search stops
+    when |x_pos - x_neg| <= rtol * max(|x_neg|, |x_pos|), where x_neg and
+    x_pos are the current bracket ends with f < 0 and f > 0, and returns the
+    midpoint of that bracket, whose relative error is then at most about
+    rtol / 2. If f is exactly zero at an endpoint or a midpoint, that point
+    is returned at once.
+
+    The tolerance is relative only, so a root at x = 0 cannot meet it; the
+    search then ends with NOT_CONVERGED. If f changes sign without passing
+    through zero, as at a jump, the search converges to the point where the
+    sign changes.
+
+    Args:
+        f: Function of one variable. It is called once at each end of the
+            bracket and once per iteration, and should return NaN, not
+            raise, when it fails.
+        x1: One end of the bracket.
+        x2: The other end of the bracket.
+        rtol: Relative tolerance on the width of the bracket. Keyword-only.
+        max_iter: Maximum number of bisection iterations. Keyword-only.
+
+    Returns:
+        A tuple (status, x). Status is OK when a root is found to within
+        rtol or exactly; INVALID_INPUT if x1 or x2 is not finite, rtol is not
+        finite and positive, max_iter is less than 1, or f(x1) and f(x2)
+        have the same sign; BACKEND_ERROR if f returns NaN; or NOT_CONVERGED
+        if max_iter iterations do not meet the tolerance. x is the root on
+        OK, the midpoint of the last bracket on NOT_CONVERGED, and NaN
+        otherwise.
+
+    """
+    if not (-math.inf < x1 < math.inf):
+        return (Status.INVALID_INPUT, NAN)
+    if not (-math.inf < x2 < math.inf):
+        return (Status.INVALID_INPUT, NAN)
+    if not (0.0 < rtol < math.inf):
+        return (Status.INVALID_INPUT, NAN)
+    if not (max_iter >= 1):
+        return (Status.INVALID_INPUT, NAN)
+
+    f_x1: float = f(x1)
+    f_x2: float = f(x2)
+
+    if f_x1 == 0.0:
+        return (Status.OK, x1)
+    if f_x2 == 0.0:
+        return (Status.OK, x2)
+    if not (f_x1 == f_x1):  # NaN check
+        return (Status.BACKEND_ERROR, NAN)
+    if not (f_x2 == f_x2):  # NaN check
+        return (Status.BACKEND_ERROR, NAN)
+    if (f_x1 < 0.0) == (f_x2 < 0.0):
+        # Sign is the same between f(x1) and f(x2)
+        return (Status.INVALID_INPUT, NAN)
+
+    x_neg: float
+    x_pos: float
+    if f_x1 < 0.0:
+        x_neg = x1
+        x_pos = x2
+    else:  # f_x1 > 0.0
+        x_neg = x2
+        x_pos = x1
+
+    # Bisection search
+    for _ in range(max_iter):
+        x_mid: float = 0.5 * (x_neg + x_pos)
+        f_mid: float = f(x_mid)
+        if not (f_mid == f_mid):  # NaN check
+            return (Status.BACKEND_ERROR, NAN)
+        if f_mid == 0.0:
+            return (Status.OK, x_mid)
+        if f_mid < 0.0:
+            x_neg = x_mid
+        else:  # f_md > 0.0
+            x_pos = x_mid
+        if abs(x_pos - x_neg) <= rtol * max(abs(x_neg), abs(x_pos)):
+            return (Status.OK, 0.5 * (x_neg + x_pos))
+    # max_iter has been exceeded
+    return (Status.NOT_CONVERGED, 0.5 * (x_neg + x_pos))

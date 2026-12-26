@@ -110,6 +110,8 @@ class IdealGasBackend:
             M=self.M,
             T_c=NAN,
             p_c=NAN,
+            T_triple=NAN,
+            p_triple=NAN,
             T_min=0.0,
             T_max=math.inf,
             p_max=math.inf,
@@ -161,6 +163,23 @@ class IdealGasBackend:
 
         Args:
             T: Temperature, K.
+            z: Mole fractions. Ignored.
+
+        Returns:
+            Always (Status.NO_SATURATION, nan).
+
+        """
+        return (Status.NO_SATURATION, NAN)
+
+    def saturation_temperature(
+        self, p: float, z: Sequence[float]
+    ) -> tuple[Status, float]:
+        """Return the saturation temperature at p.
+
+        An ideal gas never condenses, so no saturation state exists.
+
+        Args:
+            p: Pressure, Pa.
             z: Mole fractions. Ignored.
 
         Returns:

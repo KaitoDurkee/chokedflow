@@ -32,6 +32,7 @@ from collections.abc import Sequence
 import CoolProp
 from CoolProp import CoolProp as CP
 
+from chokedflow._numerics import bisect
 from chokedflow.backends.fluid_names import canonical_fluid_id
 from chokedflow.backends.protocol import (
     NAN,
@@ -94,9 +95,16 @@ class CoolPropBackend:
             self._state: CP.AbstractState = CP.AbstractState(
                 eos, _COOLPROP_NAMES[self.fluid_id]
             )
+            # Triple-point pressure as the EOS's dew pressure (Q = 1) at
+            # T_triple, not CoolProp's stored iP_triple: for pseudo-pure
+            # fluids such as air, iP_triple is the bubble-point pressure
+            T_triple: float = self._state.Ttriple()  # K
+            self._state.update(CP.QT_INPUTS, 1.0, T_triple)
+            p_triple: float = self._state.p()  # Pa
         except Exception as err:
             raise ValueError(
-                f'cannot create CoolProp state with eos={eos!r}: {err}'
+                f'cannot set up CoolProp fluid {self.fluid_id!r} with '
+                'eos={eos!r}: {err}'
             ) from err
         self.version: str = CoolProp.__version__
         self._constants: FluidConstants = FluidConstants(
@@ -104,12 +112,12 @@ class CoolPropBackend:
             M=self._state.molar_mass(),  # kg/mol
             T_c=self._state.T_critical(),  # K
             p_c=self._state.p_critical(),  # Pa
+            T_triple=T_triple,  # K
+            p_triple=p_triple,  # Pa, dew point
             T_min=self._state.Tmin(),  # K
             T_max=self._state.Tmax(),  # K
             p_max=self._state.pmax(),  # Pa
         )
-        # Use the triple point temperature as the lower bound for saturation
-        self._T_triple: float = self._state.Ttriple()  # K
 
     def constants(self) -> FluidConstants:
         """Return the fluid constants cached at construction.
@@ -202,7 +210,7 @@ class CoolPropBackend:
             return (Status.INVALID_INPUT, NAN)
         if T >= self._constants.T_c:
             return (Status.NO_SATURATION, NAN)
-        if T < self._T_triple:
+        if T < self._constants.T_triple:
             return (Status.OUT_OF_RANGE, NAN)
 
         try:
@@ -212,3 +220,56 @@ class CoolPropBackend:
             return (Status.BACKEND_ERROR, NAN)
 
         return (Status.OK, p_sat)
+
+    def saturation_temperature(
+        self, p: float, z: Sequence[float]
+    ) -> tuple[Status, float]:
+        """Return the dew (saturated vapor) temperature at p.
+
+        Uses a pressure-quality flash with Q = 1. Where that flash fails, as
+        it does for pseudo-pure air at low pressure, the dew line is instead
+        searched by bisection on T between T_triple and T_c.
+
+        Args:
+            p: Pressure, Pa.
+            z: Mole fractions. Ignored for a pure fluid.
+
+        Returns:
+            A tuple (status, T_sat) with T_sat in K. Status is OK on
+            success; INVALID_INPUT if p is not finite and positive;
+            NO_SATURATION if p >= p_c; OUT_OF_RANGE if p is below the
+            triple point, where CoolProp would extrapolate; or
+            BACKEND_ERROR if CoolProp fails. T_sat is NaN whenever
+            status is not OK.
+
+        """
+        if not (0.0 < p < math.inf):
+            return (Status.INVALID_INPUT, NAN)
+        if p >= self._constants.p_c:
+            return (Status.NO_SATURATION, NAN)
+        if p < self._constants.p_triple:
+            return (Status.OUT_OF_RANGE, NAN)
+
+        try:
+            self._state.update(CP.PQ_INPUTS, p, 1.0)
+            T_sat: float = self._state.T()  # K
+        except ValueError:
+            # Bisection search on T in [T_triple, T_c]
+            def residual(T: float) -> float:
+                self._state.update(CP.QT_INPUTS, 1.0, T)
+                return self._state.p() - p
+
+            try:
+                status: Status
+                status, T_sat = bisect(
+                    residual,
+                    self._constants.T_triple,
+                    self._constants.T_c,
+                )
+            except ValueError:
+                return (Status.BACKEND_ERROR, NAN)
+
+            if status != Status.OK:
+                return (Status.BACKEND_ERROR, NAN)
+
+        return (Status.OK, T_sat)
