@@ -59,6 +59,7 @@ def saturation_margin(
         gas). Below the triple-point pressure, status is OK if
         T > T_triple and TWO_PHASE otherwise, with margin NaN. Backend
         failures are passed through, with margin NaN.
+
     """
     status: Status
     T_sat: float
@@ -70,8 +71,7 @@ def saturation_margin(
         # sublimation temperature there is always below T_triple
         if T > backend.constants().T_triple:
             return (Status.OK, NAN)
-        else:
-            return (Status.TWO_PHASE, NAN)
+        return (Status.TWO_PHASE, NAN)
     if status != Status.OK:
         return (status, NAN)
 

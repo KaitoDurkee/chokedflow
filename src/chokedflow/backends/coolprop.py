@@ -104,7 +104,7 @@ class CoolPropBackend:
         except Exception as err:
             raise ValueError(
                 f'cannot set up CoolProp fluid {self.fluid_id!r} with '
-                'eos={eos!r}: {err}'
+                f'eos={eos!r}: {err}'
             ) from err
         self.version: str = CoolProp.__version__
         self._constants: FluidConstants = FluidConstants(

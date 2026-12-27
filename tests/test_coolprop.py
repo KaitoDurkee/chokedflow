@@ -139,7 +139,7 @@ def test_unknown_fluid(bad):
 
 
 def test_invalid_eos():
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="eos='NOT_A_BACKEND'"):
         CoolPropBackend('methane', eos='NOT_A_BACKEND')
 
 

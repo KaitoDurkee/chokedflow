@@ -320,7 +320,9 @@ def run(
 
     Returns:
         A Result. Status is OK; INVALID_INPUT for a bad p0, T0, or guess;
+        OUT_OF_RANGE if a checked state is outside the EOS limits;
         TWO_PHASE if a checked state is at or inside the saturation dome,
+        or below the triple-point pressure and at or below T_triple;
         BACKEND_ERROR if the saturation check fails; or the status of the
         failed stagnation-density or sonic solve.
 
@@ -472,7 +474,7 @@ def run(
             else:  # below the triple-point pressure
                 notes.append(
                     'throat state may be solid: '
-                    f'p*r={p_star!r}, T*={T_star!r}; '
+                    f'p*={p_star!r}, T*={T_star!r}; '
                     f'below p_triple={c.p_triple!r} and at or below '
                     f'T_triple={c.T_triple!r}'
                 )

@@ -171,7 +171,7 @@ def bisect(
             return (Status.OK, x_mid)
         if f_mid < 0.0:
             x_neg = x_mid
-        else:  # f_md > 0.0
+        else:  # f_mid > 0.0
             x_pos = x_mid
         if abs(x_pos - x_neg) <= rtol * max(abs(x_neg), abs(x_pos)):
             return (Status.OK, 0.5 * (x_neg + x_pos))
