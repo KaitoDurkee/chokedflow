@@ -139,7 +139,7 @@ def test_unknown_fluid(bad):
 
 
 def test_invalid_eos():
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="eos='NOT_A_BACKEND'"):
         CoolPropBackend('methane', eos='NOT_A_BACKEND')
 
 
@@ -156,6 +156,9 @@ def test_constants_match_eos(fid, cp_name, formula):
     assert c.M == s.molar_mass()
     assert c.T_c == s.T_critical()
     assert c.p_c == s.p_critical()
+    assert c.T_triple == s.Ttriple()
+    s.update(CP.QT_INPUTS, 1.0, s.Ttriple())
+    assert c.p_triple == pytest.approx(s.p(), rel=1e-12)
     assert c.T_min == s.Tmin()
     assert c.T_max == s.Tmax()
     assert c.p_max == s.pmax()
@@ -328,6 +331,91 @@ def test_saturation_coolprop_exception_is_backend_error():
     status, p = be.saturation_pressure(150.0, PURE)
     assert status == Status.BACKEND_ERROR
     assert math.isnan(p)
+
+
+# ---------------------------------------------------------------------------
+# saturation_temperature()
+# ---------------------------------------------------------------------------
+
+
+def _p_triple(s):
+    s.update(CP.QT_INPUTS, 1.0, s.Ttriple())
+    return s.p()
+
+
+@pytest.mark.parametrize('fid, cp_name, formula', FLUIDS, ids=IDS)
+def test_saturation_temperature_on_dew_line(fid, cp_name, formula):
+    """CoolProp's dew pressure at the returned T reproduces p."""
+    be = CoolPropBackend(fid)
+    s = _state(cp_name)
+    p_tr, pc = _p_triple(s), s.p_critical()
+    for p in (p_tr, 1.5 * p_tr, math.sqrt(p_tr * pc), 0.99 * pc):
+        status, T = be.saturation_temperature(p, PURE)
+        assert status == Status.OK, p
+        assert T == pytest.approx(s.Ttriple(), rel=1e-12) or T > s.Ttriple()
+        assert T < s.T_critical(), p
+        s.update(CP.QT_INPUTS, 1.0, T)
+        assert s.p() == pytest.approx(p, rel=1e-9), p
+
+
+def test_saturation_temperature_air_low_pressure():
+    """CoolProp's direct (p, Q) dew calculation fails for pseudo-pure air
+    between its triple-point pressure (2.43 kPa) and about 12 kPa; the
+    backend must still return the dew temperature there."""
+    be = CoolPropBackend('air')
+    s = _state('Air')
+    for p in (2.5e3, 5.0e3, 1.0e4):
+        status, T = be.saturation_temperature(p, PURE)
+        assert status == Status.OK, p
+        s.update(CP.QT_INPUTS, 1.0, T)
+        assert s.p() == pytest.approx(p, rel=1e-9), p
+
+
+@pytest.mark.parametrize('fid, cp_name, formula', FLUIDS, ids=IDS)
+def test_saturation_temperature_inverts_pressure(fid, cp_name, formula):
+    be = CoolPropBackend(fid)
+    s = _state(cp_name)
+    p = math.sqrt(_p_triple(s) * s.p_critical())
+    _, T = be.saturation_temperature(p, PURE)
+    _, p_back = be.saturation_pressure(T, PURE)
+    assert p_back == pytest.approx(p, rel=1e-9)
+    _, T_back = be.saturation_temperature(p_back, PURE)
+    assert T_back == pytest.approx(T, rel=1e-9)
+
+
+@pytest.mark.parametrize('fid, cp_name, formula', FLUIDS, ids=IDS)
+def test_saturation_temperature_at_or_above_critical(fid, cp_name, formula):
+    be = CoolPropBackend(fid)
+    pc = be.constants().p_c
+    for p in (pc, 2.0 * pc):
+        status, T = be.saturation_temperature(p, PURE)
+        assert status == Status.NO_SATURATION, p
+        assert math.isnan(T)
+
+
+@pytest.mark.parametrize('fid, cp_name, formula', FLUIDS, ids=IDS)
+def test_saturation_temperature_below_triple_point(fid, cp_name, formula):
+    """CoolProp extrapolates the dew line here; the backend must refuse."""
+    be = CoolPropBackend(fid)
+    p = 0.99 * _p_triple(_state(cp_name))
+    status, T = be.saturation_temperature(p, PURE)
+    assert status == Status.OUT_OF_RANGE
+    assert math.isnan(T)
+
+
+@pytest.mark.parametrize('bad', BAD)
+def test_saturation_temperature_invalid_pressure(bad):
+    status, T = CoolPropBackend('methane').saturation_temperature(bad, PURE)
+    assert status == Status.INVALID_INPUT
+    assert math.isnan(T)
+
+
+def test_saturation_temperature_coolprop_exception_is_backend_error():
+    be = CoolPropBackend('methane')
+    be._state = _FailingState()
+    status, T = be.saturation_temperature(1.0e6, PURE)
+    assert status == Status.BACKEND_ERROR
+    assert math.isnan(T)
 
 
 # ---------------------------------------------------------------------------

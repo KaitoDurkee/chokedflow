@@ -44,8 +44,10 @@ class Result:
         residual_norm: Largest residual magnitude at the returned state;
             NaN if the solve did not reach a finite residual.
         checks: Validation level that was applied.
-        sat_margin_K: T* - T_sat(p*), K; NaN if not checked or if no
-            saturation exists. Not computed yet.
+        sat_margin_K: T* - T_dew(p*), or T0 - T_dew(p0) if the solve
+            stops at the stagnation state checks, in K; NaN when the state
+            is supercritical, below the triple-point pressure, an
+            ideal gas, or unchecked (CheckLevel.NONE).
         dlnCstar_dlnp0: Sensitivity d ln C* / d ln p0; NaN unless
             requested.
         dlnCstar_dlnT0: Sensitivity d ln C* / d ln T0; NaN unless

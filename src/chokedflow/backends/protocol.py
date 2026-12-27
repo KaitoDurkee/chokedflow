@@ -109,6 +109,8 @@ class FluidConstants(NamedTuple):
     M: float  # molar mass, kg/mol
     T_c: float  # critical temperature, K (nan if not applicable)
     p_c: float  # critical pressure, Pa (nan if not applicable)
+    T_triple: float  # triple-point temperature, K (nan if not applicable)
+    p_triple: float  # triple-point pressure, Pa (nan if not applicable)
     T_min: float  # EOS lower temperature limit, K
     T_max: float  # EOS upper temperature limit, K
     p_max: float  # EOS upper pressure limit, Pa
@@ -170,9 +172,33 @@ class Backend(Protocol):
             z: Mole fractions; (1.0,) for a pure fluid.
 
         Returns:
-            A tuple (status, p_sat) with p_sat in Pa. Status is
-            NO_SATURATION, with p_sat NaN, if no two-phase region exists at
-            T (T >= T_c, or an ideal gas).
+            A tuple (status, p_sat) with p_sat in Pa. Status is OK on
+            success; INVALID_INPUT if T is not finite and positive;
+            NO_SATURATION if no two-phase region exists at T (T >= T_c, or
+            an ideal gas); OUT_OF_RANGE if T is below the triple point; or
+            BACKEND_ERROR if the property library fails. p_sat is NaN
+            whenever status is not OK.
+
+        """
+        ...
+
+    def saturation_temperature(
+        self, p: float, z: Sequence[float]
+    ) -> tuple[Status, float]:
+        """Return the saturation (dew) temperature at p.
+
+        Args:
+            p: Pressure, Pa.
+            z: Mole fractions; (1.0,) for a pure fluid.
+
+        Returns:
+            A tuple (status, T_sat) with T_sat in K. Status is OK on
+            success; INVALID_INPUT if p is not finite and positive;
+            NO_SATURATION if no two-phase region exists at p (p >= p_c, or
+            an ideal gas); OUT_OF_RANGE if p is below the triple-point
+            pressure, where only vapor and solid can coexist; or
+            BACKEND_ERROR if the property library fails. T_sat is NaN
+            whenever status is not OK.
 
         """
         ...

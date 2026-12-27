@@ -70,6 +70,11 @@ class VirialBackend:
     ) -> tuple[Status, float]:
         return (Status.NO_SATURATION, NAN)
 
+    def saturation_temperature(
+        self, p: float, z: Sequence[float]
+    ) -> tuple[Status, float]:
+        return (Status.NO_SATURATION, NAN)
+
     def exact_rho(self, p: float, T: float) -> float:
         """Closed-form density at (p, T), stable for small |B p / (R T)|."""
         x = 4.0 * self.B * p / (self.R * T)
@@ -94,6 +99,8 @@ class FailingBackend:
             M=0.016,
             T_c=NAN,
             p_c=NAN,
+            T_triple=NAN,
+            p_triple=NAN,
             T_min=0.0,
             T_max=math.inf,
             p_max=math.inf,
@@ -106,6 +113,11 @@ class FailingBackend:
 
     def saturation_pressure(
         self, T: float, z: Sequence[float]
+    ) -> tuple[Status, float]:
+        return (Status.BACKEND_ERROR, NAN)
+
+    def saturation_temperature(
+        self, p: float, z: Sequence[float]
     ) -> tuple[Status, float]:
         return (Status.BACKEND_ERROR, NAN)
 
@@ -146,6 +158,11 @@ class NaNGroupBackend:
 
     def saturation_pressure(
         self, T: float, z: Sequence[float]
+    ) -> tuple[Status, float]:
+        return (Status.NO_SATURATION, NAN)
+
+    def saturation_temperature(
+        self, p: float, z: Sequence[float]
     ) -> tuple[Status, float]:
         return (Status.NO_SATURATION, NAN)
 
@@ -193,3 +210,72 @@ class LimitedBackend:
         self, T: float, z: Sequence[float]
     ) -> tuple[Status, float]:
         return (Status.NO_SATURATION, NAN)
+
+    def saturation_temperature(
+        self, p: float, z: Sequence[float]
+    ) -> tuple[Status, float]:
+        return (Status.NO_SATURATION, NAN)
+
+
+class SaturatingBackend:
+    """Ideal gas with a prescribed saturation (dew) line.
+
+    The properties are exactly ideal (gamma = 1.4), so the throat state is
+    known in closed form: T* = T0 / 1.2 and p* = p0 (5/6)^3.5. The dew line
+    is T_sat(p) = 100 K + (20 K) ln(p / 1e4 Pa) between the triple point
+    (1e4 Pa, 100 K) and the critical point (1e7 Pa). This gives exact,
+    controllable cases for every branch of the saturation checks.
+
+    Args:
+        T_min: Lower EOS temperature limit, K, for range-check precedence
+            tests.
+        fail: If True, saturation_temperature reports BACKEND_ERROR.
+    """
+
+    name = 'toy-saturating'
+    version = '1'
+    fluid_id = 'toy'
+    T_TRIPLE = 100.0
+    P_TRIPLE = 1.0e4
+    P_CRIT = 1.0e7
+
+    def __init__(self, *, T_min: float = 0.0, fail: bool = False) -> None:
+        self._ideal = IdealGasBackend('toy', M=0.028, gamma=1.4)
+        self._fail = fail
+        self._constants = self._ideal.constants()._replace(
+            T_c=self.T_sat(self.P_CRIT),
+            p_c=self.P_CRIT,
+            T_triple=self.T_TRIPLE,
+            p_triple=self.P_TRIPLE,
+            T_min=T_min,
+        )
+
+    @classmethod
+    def T_sat(cls, p: float) -> float:
+        return cls.T_TRIPLE + 20.0 * math.log(p / cls.P_TRIPLE)
+
+    def constants(self) -> FluidConstants:
+        return self._constants
+
+    def eval_groups(
+        self, T: float, rho: float, z: Sequence[float]
+    ) -> tuple[Status, ResidualGroups, IdealGroups]:
+        return self._ideal.eval_groups(T, rho, z)
+
+    def saturation_pressure(
+        self, T: float, z: Sequence[float]
+    ) -> tuple[Status, float]:
+        return (Status.NO_SATURATION, NAN)  # not used by the solvers
+
+    def saturation_temperature(
+        self, p: float, z: Sequence[float]
+    ) -> tuple[Status, float]:
+        if self._fail:
+            return (Status.BACKEND_ERROR, NAN)
+        if not (0.0 < p < math.inf):
+            return (Status.INVALID_INPUT, NAN)
+        if p >= self.P_CRIT:
+            return (Status.NO_SATURATION, NAN)
+        if p < self.P_TRIPLE:
+            return (Status.OUT_OF_RANGE, NAN)
+        return (Status.OK, self.T_sat(p))
