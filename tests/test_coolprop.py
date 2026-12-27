@@ -157,6 +157,8 @@ def test_constants_match_eos(fid, cp_name, formula):
     assert c.T_c == s.T_critical()
     assert c.p_c == s.p_critical()
     assert c.T_triple == s.Ttriple()
+    s.update(CP.QT_INPUTS, 1.0, s.Ttriple())
+    assert c.p_triple == pytest.approx(s.p(), rel=1e-12)
     assert c.T_min == s.Tmin()
     assert c.T_max == s.Tmax()
     assert c.p_max == s.pmax()

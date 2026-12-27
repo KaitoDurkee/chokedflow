@@ -57,8 +57,7 @@ class CheckLevel(IntEnum):
     Attributes:
         NONE: Solve only.
         BASIC: Also check the stagnation and throat states against the
-            equation of state's validity limits. Saturation-margin checks
-            are planned for this level.
+            equation of state's validity limits and saturation-margin.
         FULL: Reserved for independent cross-checks, such as recomputing
             C* by maximizing the mass flux along the isentrope. Currently
             the same as BASIC.

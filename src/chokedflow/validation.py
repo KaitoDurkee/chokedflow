@@ -11,7 +11,7 @@ them raise.
 
 from collections.abc import Sequence
 
-from chokedflow.backends.protocol import Backend, FluidConstants
+from chokedflow.backends.protocol import NAN, Backend, FluidConstants
 from chokedflow.status import Status
 
 
@@ -40,11 +40,11 @@ def saturation_margin(
 ) -> tuple[Status, float]:
     """Return the temperature margin of a state above saturation.
 
-    Not implemented yet; raises NotImplementedError. The solvers do not
-    call it.
-
     The margin is T - T_sat(p): positive for superheated vapor, zero or
-    negative at or inside the saturation dome.
+    negative at or inside the saturation dome. Below the triple-point
+    pressure only solid can form, and the sublimation temperature there is
+    below T_triple, so the state passes if T > T_triple and is flagged
+    otherwise.
 
     Args:
         backend: Property backend.
@@ -56,10 +56,32 @@ def saturation_margin(
         A tuple (status, margin) with margin in K. Status is OK for a
         single-phase state, TWO_PHASE if margin <= 0, and OK with margin
         NaN if no saturation exists (supercritical pressure or an ideal
-        gas). Backend failures are passed through, with margin NaN.
-
+        gas). Below the triple-point pressure, status is OK if
+        T > T_triple and TWO_PHASE otherwise, with margin NaN. Backend
+        failures are passed through, with margin NaN.
     """
-    raise NotImplementedError
+    status: Status
+    T_sat: float
+    status, T_sat = backend.saturation_temperature(p, z)
+    if status == Status.NO_SATURATION:
+        return (Status.OK, NAN)
+    if status == Status.OUT_OF_RANGE:
+        # Below the triple-point pressure: only solid can form, and the
+        # sublimation temperature there is always below T_triple
+        if T > backend.constants().T_triple:
+            return (Status.OK, NAN)
+        else:
+            return (Status.TWO_PHASE, NAN)
+    if status != Status.OK:
+        return (status, NAN)
+
+    margin: float = T - T_sat  # K
+    # Fixed threshold of zero; a SolverOptions.min_sat_margin_K could
+    # replace it
+    if margin > 0.0:
+        return (Status.OK, margin)
+
+    return (Status.TWO_PHASE, margin)
 
 
 def crosscheck_max_flux(

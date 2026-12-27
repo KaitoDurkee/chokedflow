@@ -142,6 +142,7 @@ def test_ideal_backend_saturation_temperature():
     assert status == Status.NO_SATURATION
     assert math.isnan(T)
     assert math.isnan(be.constants().T_triple)
+    assert math.isnan(be.constants().p_triple)
 
 
 # ---------------------------------------------------------------------------

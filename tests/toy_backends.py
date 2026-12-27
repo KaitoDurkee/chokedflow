@@ -100,6 +100,7 @@ class FailingBackend:
             T_c=NAN,
             p_c=NAN,
             T_triple=NAN,
+            p_triple=NAN,
             T_min=0.0,
             T_max=math.inf,
             p_max=math.inf,
@@ -234,8 +235,8 @@ class SaturatingBackend:
     name = 'toy-saturating'
     version = '1'
     fluid_id = 'toy'
-    P_TRIPLE = 1.0e4
     T_TRIPLE = 100.0
+    P_TRIPLE = 1.0e4
     P_CRIT = 1.0e7
 
     def __init__(self, *, T_min: float = 0.0, fail: bool = False) -> None:
@@ -245,6 +246,7 @@ class SaturatingBackend:
             T_c=self.T_sat(self.P_CRIT),
             p_c=self.P_CRIT,
             T_triple=self.T_TRIPLE,
+            p_triple=self.P_TRIPLE,
             T_min=T_min,
         )
 

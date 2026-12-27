@@ -33,13 +33,15 @@ elevated pressure or low temperature.
   numerical derivatives
 - Opt-in sensitivities d ln C\*/d ln p0 and d ln C\*/d ln T0 for uncertainty
   propagation
-- Opt-in equation-of-state range checks; explicit status codes instead of
-  exceptions in the numerical kernel
+- Equation-of-state range and saturation-margin checks at the stagnation and
+  throat states, on by default: states outside the EOS limits, at or inside
+  the saturation dome, or possibly solid are flagged with explicit status
+  codes instead of exceptions in the numerical kernel
 - Ideal-gas backend for closed-form checks and teaching
 
 Planned: REFPROP backend, upstream static and recovery-temperature inputs with
-finite inlet area, saturation-margin checks, discharge-coefficient models, CSV
-batch processing, and a command-line interface.
+finite inlet area, discharge-coefficient models, CSV batch processing, and a
+command-line interface.
 
 ## Installation
 

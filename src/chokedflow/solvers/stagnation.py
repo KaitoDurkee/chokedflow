@@ -25,7 +25,7 @@ from chokedflow.options import SolverOptions
 from chokedflow.results import Result
 from chokedflow.states import rho_from_pT
 from chokedflow.status import CheckLevel, Status
-from chokedflow.validation import check_eos_range
+from chokedflow.validation import check_eos_range, saturation_margin
 
 
 def initial_guess(T0: float, rho0: float, W0: float) -> tuple[float, float]:
@@ -287,15 +287,18 @@ def run(
     1. Input guards (always): p0, T0, and guess, if given, must be finite
        and positive.
     2. EOS range check of the stagnation state (CheckLevel.BASIC and
-       above); a state out of range stops before solving.
+       above), then its saturation margin; a state out of range, at or
+       inside the saturation dome, or possibly solid stops before solving.
     3. Stagnation state: rho0 from (p0, T0), then sigma0 = S and
        h0/R = T0 H.
     4. Starting point: the logarithms of guess, or the ideal-gas estimate.
     5. Sonic Newton solve with T_s = T0.
     6. Throat properties: T*, rho*, p* = rho* R T* Z*,
        a* = sqrt(W* R T* / M), G* = rho* M a*, and C*.
-    7. EOS range check of the throat state (CheckLevel.BASIC and above);
-       a throat out of range is flagged but keeps its values.
+    7. EOS range check and saturation margin of the throat state
+       (CheckLevel.BASIC and above); a throat that fails either is flagged
+       but keeps its values, the range check's status taking precedence,
+       and sat_margin_K holds the throat margin.
     8. Sensitivities of ln C* to ln p0 and ln T0, if opts.sensitivities
        is set.
 
@@ -317,8 +320,9 @@ def run(
 
     Returns:
         A Result. Status is OK; INVALID_INPUT for a bad p0, T0, or guess;
-        OUT_OF_RANGE if a checked state is outside the EOS limits; or the
-        status of the failed stagnation-density or sonic solve.
+        TWO_PHASE if a checked state is at or inside the saturation dome,
+        BACKEND_ERROR if the saturation check fails; or the status of the
+        failed stagnation-density or sonic solve.
 
     """
     p0: float = inp.p0
@@ -354,15 +358,40 @@ def run(
 
     c: FluidConstants = backend.constants()
     basic: bool = opts.checks >= CheckLevel.BASIC
-    if basic and check_eos_range(c, p0, T0) != Status.OK:
-        res.status = Status.OUT_OF_RANGE
-        res.message = (
-            'stagnation state outside EOS range: '
-            f'p0={p0!r}, T0={T0!r}; '
-            f'limits T_min={c.T_min!r}, T_max={c.T_max!r}, '
-            f'p_max={c.p_max!r}'
-        )
-        return res
+    if basic:
+        if check_eos_range(c, p0, T0) != Status.OK:
+            res.status = Status.OUT_OF_RANGE
+            res.message = (
+                'stagnation state outside EOS range: '
+                f'p0={p0!r}, T0={T0!r}; '
+                f'limits T_min={c.T_min!r}, T_max={c.T_max!r}, '
+                f'p_max={c.p_max!r}'
+            )
+            return res
+        status, margin = saturation_margin(backend, z, p0, T0)
+        res.sat_margin_K = margin
+        if status != Status.OK:
+            res.status = status
+            if status != Status.TWO_PHASE:
+                res.message = (
+                    f'stagnation saturation check failed ({status.name}) at '
+                    f'p0={p0!r}, T0={T0!r}'
+                )
+            elif margin == margin:  # dew line exists
+                res.message = (
+                    'stagnation state at or inside the saturation dome: '
+                    f'p0={p0!r}, T0={T0!r}; '
+                    f'dew temperature {T0 - margin!r} K, '
+                    f'margin {margin!r} K'
+                )
+            else:  # below the triple-point pressure
+                res.message = (
+                    'stagnation state may be solid: '
+                    f'p0={p0!r}, T0={T0!r}; '
+                    f'below p_triple={c.p_triple!r} and at or below '
+                    f'T_triple={c.T_triple!r}'
+                )
+            return res
 
     # Calculate stagnation state (rho0, sigma0, h0)
     status, rho0, Lr, L0, _ = rho_from_pT(backend, c.R, p0, T0, z, opts)
@@ -413,14 +442,40 @@ def run(
 
     # Construct message (zero or more parts)
     notes: list[str] = []
-    if basic and check_eos_range(c, p_star, T_star) != Status.OK:
-        res.status = Status.OUT_OF_RANGE
-        notes.append(
-            'throat state outside EOS range: '
-            f'p*={p_star!r}, T*={T_star!r}; '
-            f'limits T_min={c.T_min!r}, T_max={c.T_max!r}, '
-            f'p_max={c.p_max!r}'
-        )
+    if basic:
+        # Checks run in priority order; the first failure sets the status
+        if check_eos_range(c, p_star, T_star) != Status.OK:
+            res.status = Status.OUT_OF_RANGE
+            notes.append(
+                'throat state outside EOS range: '
+                f'p*={p_star!r}, T*={T_star!r}; '
+                f'limits T_min={c.T_min!r}, T_max={c.T_max!r}, '
+                f'p_max={c.p_max!r}'
+            )
+        status, margin = saturation_margin(backend, z, p_star, T_star)
+        res.sat_margin_K = margin
+        if status != Status.OK:
+            if res.status == Status.OK:  # range check takes precedence
+                res.status = status
+            if status != Status.TWO_PHASE:
+                notes.append(
+                    f'throat saturation check failed ({status.name}) at '
+                    f'p*={p_star!r}, T*={T_star!r}'
+                )
+            elif margin == margin:  # dew line exists
+                notes.append(
+                    'throat state at or inside the saturation dome: '
+                    f'p*={p_star!r}, T*={T_star!r}; '
+                    f'dew temperature {T_star - margin!r} K, '
+                    f'margin {margin!r} K'
+                )
+            else:  # below the triple-point pressure
+                notes.append(
+                    'throat state may be solid: '
+                    f'p*r={p_star!r}, T*={T_star!r}; '
+                    f'below p_triple={c.p_triple!r} and at or below '
+                    f'T_triple={c.T_triple!r}'
+                )
     if opts.sensitivities:
         J: tuple[float, float, float, float] = jacobian(d, T_star, T0)
         res.dlnCstar_dlnp0, res.dlnCstar_dlnT0 = sensitivities(

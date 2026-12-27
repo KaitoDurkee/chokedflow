@@ -6,6 +6,20 @@ uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Saturation-margin check at the stagnation and throat states
+  (CheckLevel.BASIC and above), reported in Result.sat_margin_K; states at
+  or inside the saturation dome, or possibly solid below the triple-point
+  pressure, are flagged TWO_PHASE
+- Backend.saturation_temperature, and T_triple and p_triple in
+  FluidConstants
+
+### Fixed
+
+- README no longer describes the equation-of-state range checks as opt-in;
+  they run by default
+
 ## [0.1.0] - 2026-12-25
 
 ### Added
