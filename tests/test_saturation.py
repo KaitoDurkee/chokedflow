@@ -15,11 +15,16 @@ Contract tested here:
     T > T_triple (the sublimation temperature there is always below
     T_triple), TWO_PHASE otherwise, margin NaN;
   - backend failures passed through, margin NaN.
-- run() applies it at CheckLevel.BASIC and above:
-  - stagnation state, after the EOS range check: a failure stops before
-    solving;
-  - throat state, after the EOS range check: a failure is flagged but the
-    values are kept, and Result.sat_margin_K holds the throat margin;
+- validation.check_state(backend, z, p, T, where, p_label, T_label)
+  returns (status, margin, note): it always runs the EOS range check and
+  then the saturation check; the first failure sets the status (range
+  first), every failure adds a note (joined with '; '), and the note is
+  empty when both pass.
+- run() applies check_state at CheckLevel.BASIC and above:
+  - stagnation state: a failure stops before solving, with the margin
+    recorded;
+  - throat state: a failure is flagged but the values are kept, and
+    Result.sat_margin_K holds the throat margin;
   - when both checks fail, the status is the range check's;
   - at CheckLevel.NONE nothing is checked and sat_margin_K stays NaN.
 
@@ -38,7 +43,7 @@ from chokedflow.inputs import StagnationInput
 from chokedflow.options import SolverOptions
 from chokedflow.solvers.stagnation import run
 from chokedflow.status import CheckLevel, Status
-from chokedflow.validation import saturation_margin
+from chokedflow.validation import check_state, saturation_margin
 from toy_backends import SaturatingBackend
 
 PURE = (1.0,)
@@ -136,6 +141,74 @@ def test_margin_invalid_pressure_passes_through():
     assert math.isnan(m)
 
 
+# ---------------------------------------------------------------------------
+# check_state(): range check, then saturation check, notes from both
+# ---------------------------------------------------------------------------
+
+
+def _check(be, p, T):
+    return check_state(be, PURE, p, T, 'station 1', 'p1', 'T1')
+
+
+def test_check_state_both_pass():
+    status, margin, note = _check(_toy(), 1.0e6, 300.0)
+    assert status == Status.OK
+    assert margin == pytest.approx(
+        300.0 - SaturatingBackend.T_sat(1.0e6), abs=ABS_K
+    )
+    assert note == ''
+
+
+def test_check_state_range_fails_only():
+    status, margin, note = _check(_toy(T_min=310.0), 1.0e6, 300.0)
+    assert status == Status.OUT_OF_RANGE
+    assert margin > 0.0  # the saturation check still ran, and passed
+    assert note.count('station 1') == 1  # one note, naming the state
+
+
+def test_check_state_saturation_fails_only():
+    status, margin, note = _check(_toy(), 1.0e6, 180.0)
+    assert status == Status.TWO_PHASE
+    assert margin == pytest.approx(
+        180.0 - SaturatingBackend.T_sat(1.0e6), abs=ABS_K
+    )
+    assert note.count('station 1') == 1  # one note, naming the state
+
+
+def test_check_state_both_fail_range_first():
+    status, margin, note = _check(_toy(T_min=195.0), 1.0e6, 190.0)
+    assert status == Status.OUT_OF_RANGE
+    assert margin < 0.0
+    assert note.count('station 1') == 2  # one note per failed check
+
+
+def test_check_state_each_note_names_the_state():
+    _, _, note = _check(_toy(), 1.0e6, 180.0)
+    assert 'station 1' in note
+    assert 'p1=' in note and 'T1=' in note
+
+
+def test_check_state_below_triple_cold():
+    status, margin, note = _check(_toy(), 5.0e3, 99.0)
+    assert status == Status.TWO_PHASE
+    assert math.isnan(margin)
+    assert note != ''
+
+
+def test_check_state_backend_failure():
+    status, margin, note = _check(_toy(fail=True), 1.0e6, 300.0)
+    assert status == Status.BACKEND_ERROR
+    assert math.isnan(margin)
+    assert note != ''
+
+
+def test_check_state_supercritical_passes():
+    status, margin, note = _check(_toy(), 2.0e7, 300.0)
+    assert status == Status.OK
+    assert math.isnan(margin)
+    assert note == ''
+
+
 def test_ideal_backend_saturation_temperature():
     be = IdealGasBackend('nitrogen', M=0.028, gamma=1.4)
     status, T = be.saturation_temperature(1.0e5, PURE)
@@ -170,6 +243,17 @@ def test_run_stagnation_range_checked_first():
     """Out of range and below the dew line: the range status wins."""
     res = run(_toy(T_min=195.0), PURE, StagnationInput(1.0e6, 190.0), OPTS)
     assert res.status == Status.OUT_OF_RANGE
+
+
+def test_run_stagnation_range_failure_records_margin():
+    """Both checks run at the stagnation state; both failures are noted."""
+    res = run(_toy(T_min=195.0), PURE, StagnationInput(1.0e6, 190.0), OPTS)
+    assert res.status == Status.OUT_OF_RANGE
+    assert res.sat_margin_K == pytest.approx(
+        190.0 - SaturatingBackend.T_sat(1.0e6), abs=ABS_K
+    )
+    assert res.message.count('stagnation') == 2  # one note per check
+    assert math.isnan(res.C_star)
 
 
 def test_run_stagnation_backend_failure():
