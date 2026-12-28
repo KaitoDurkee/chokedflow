@@ -23,10 +23,7 @@ import math
 from collections.abc import Sequence
 
 from chokedflow._numerics import clamp
-from chokedflow.backends.protocol import (
-    NAN,
-    Backend,
-)
+from chokedflow.backends.protocol import NAN, Backend
 from chokedflow.groups import NAN_DERIVED, Derived, derived
 from chokedflow.options import SolverOptions
 from chokedflow.status import Status
@@ -99,12 +96,7 @@ def state_from_pT(
 
         Q: float = 1.0 + 2.0 * Lr.r01 + Lr.r02
         if not (Q > 0.0):
-            return (
-                Status.MECHANICALLY_UNSTABLE,
-                NAN,
-                NAN_DERIVED,
-                ii,
-            )
+            return (Status.MECHANICALLY_UNSTABLE, NAN, NAN_DERIVED, ii)
         Z: float = 1.0 + Lr.r01
 
         F: float = rho * R * T * Z / p - 1.0
