@@ -1,4 +1,24 @@
-"""Shared sonic-state kernel used by every mode solver."""
+"""Shared sonic-state kernel used by every mode solver.
+
+The throat state of an isentropic, choked flow is found by solving two
+equations in x = (ln T*, ln rho*), with rho the molar density:
+
+    F1 = s/R - s_ref/R                     = 0   (isentropic)
+    F2 = (T E - k g / 2 - h_ref/R) / T_s   = 0   (energy, u = a at the throat)
+
+where E = h/(R T) + M a^2 / (2 R T), so that T E = (h + M a^2 / 2) / R, and
+g = rho^2 T W, so that rho^2 a^2 = g R / M. The reference state is the
+stagnation state for stagnation inputs, or the upstream static state
+(station 1) for static inputs. k = (Cd beta^2 / rho1)^2 makes k g / 2 the
+approach kinetic energy per unit R, from continuity with the actual mass
+flow; k = 0 for stagnation inputs. T_s is a fixed scaling temperature that
+makes F2 dimensionless.
+
+The Jacobian is analytic, built from the Helmholtz groups, and the system is
+solved by damped Newton iteration. The critical flow function follows from
+the throat mass flux, and sonic_response gives the linear response of the
+throat state for sensitivities, without further equation of state calls.
+"""
 
 import math
 from collections.abc import Sequence

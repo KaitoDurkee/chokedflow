@@ -104,10 +104,10 @@ def check_state(
         z: Mole fractions; (1.0,) for a pure fluid.
         p: Pressure, Pa.
         T: Temperature, K.
-        where: Name of the state used in the notes, e.g., 'stagnation'
+        where: Name of the state used in the notes, e.g. 'stagnation'
             or 'throat'.
-        p_label: Label for p in the notes, e.g., 'p0' or 'p*'.
-        T_label: Label for T in the notes, e.g., 'T0' or 'T*'.
+        p_label: Label for p in the notes, e.g. 'p0' or 'p*'.
+        T_label: Label for T in the notes, e.g. 'T0' or 'T*'.
 
     Returns:
         A tuple (status, margin, note). Status is OK if both checks
