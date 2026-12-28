@@ -118,8 +118,8 @@ def jacobian(
 def solve_sonic(
     backend: Backend,
     z: Sequence[float],
-    sigma0: float,
-    h0_R: float,
+    sigma_ref: float,
+    h_ref_R: float,
     T_s: float,
     x0: tuple[float, float],
     opts: SolverOptions,
@@ -128,7 +128,8 @@ def solve_sonic(
 ) -> tuple[Status, tuple[float, float], Derived, int, float]:
     """Solve for the sonic state by damped Newton iteration.
 
-    Solves F1 = S - sigma0 = 0 and F2 = (T E - h0/R) / T_s = 0 for
+    Solves F1 = S - sigma_ref = 0 and
+    F2 = (T E - k g / 2 - h_ref/R) / T_s = 0 for
     x = (ln T*, ln rho*), using the analytic Jacobian. Each Newton step is
     found with solve_2x2 and scaled by limit_step so that no component
     exceeds opts.max_step, preserving the step direction.
@@ -141,9 +142,10 @@ def solve_sonic(
     Args:
         backend: Property backend.
         z: Mole fractions, passed through to the backend.
-        sigma0: Stagnation entropy, s0/R (dimensionless).
-        h0_R: Stagnation enthalpy divided by R, K.
-        T_s: Scaling temperature for F2, K (normally T0).
+        sigma_ref: Entropy of the reference state, s/R (dimensionless).
+        h_ref_R: Enthalpy of the reference state divided by R, K.
+        T_s: Scaling temperature for F2, K (T0 for stagnation inputs, T1
+            for static inputs).
         x0: Starting point (ln T, ln rho), e.g. from initial_guess or a
             neighboring solution.
         opts: Solver options; uses tol_F, max_iter, and max_step.
@@ -174,7 +176,7 @@ def solve_sonic(
         if status != Status.OK:
             return (status, (NAN, NAN), NAN_DERIVED, ii, NAN)
         d: Derived = derived(Lr, L0, T, rho)
-        F1, F2 = residuals(d, T, sigma0, h0_R, T_s, k=k)
+        F1, F2 = residuals(d, T, sigma_ref, h_ref_R, T_s, k=k)
         aF1: float = abs(F1)
         aF2: float = abs(F2)
         # Catch NaNs, if one appears

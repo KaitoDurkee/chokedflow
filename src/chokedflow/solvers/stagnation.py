@@ -1,17 +1,9 @@
 """Sonic (throat) state from upstream stagnation conditions (p0, T0).
 
-The throat state of an isentropic, choked flow is found by solving two
-equations in x = (ln T*, ln rho*), with rho the molar density:
-
-    F1 = s/R - s0/R                  = 0   (isentropic)
-    F2 = (T E - h0/R) / T_s          = 0   (energy, with u = a at the throat)
-
-where E = h/(R T) + M a^2 / (2 R T), so that T E = (h + M a^2 / 2) / R.
-T_s is a fixed scaling temperature (T0) that makes F2 dimensionless.
-
-The Jacobian is analytic, built from the Helmholtz groups, and the system is
-solved by damped Newton iteration. The critical flow function follows from
-the throat mass flux.
+Applies the shared sonic kernel (solvers.sonic) with the stagnation state as
+the reference state, no approach kinetic energy (k = 0), and T_s = T0, then
+computes the critical flow function C* and, optionally, the sensitivities of
+ln C* to ln p0 and ln T0.
 """
 
 import math
