@@ -25,24 +25,21 @@ from collections.abc import Sequence
 from chokedflow._numerics import clamp
 from chokedflow.backends.protocol import (
     NAN,
-    NAN_IDEAL,
-    NAN_RESIDUAL,
     Backend,
-    IdealGroups,
-    ResidualGroups,
 )
+from chokedflow.groups import NAN_DERIVED, Derived, derived
 from chokedflow.options import SolverOptions
 from chokedflow.status import Status
 
 
-def rho_from_pT(
+def state_from_pT(
     backend: Backend,
     R: float,
     p: float,
     T: float,
     z: Sequence[float],
     opts: SolverOptions,
-) -> tuple[Status, float, ResidualGroups, IdealGroups, int]:
+) -> tuple[Status, float, Derived, int]:
     """Fix the thermodynamic state at a given pressure and temperature.
 
     Finds rho such that p(T, rho) = p, by Newton iteration in v = ln(rho)
@@ -90,7 +87,7 @@ def rho_from_pT(
 
     """
     if not (0.0 < p < math.inf and 0.0 < T < math.inf):
-        return (Status.INVALID_INPUT, NAN, NAN_RESIDUAL, NAN_IDEAL, 0)
+        return (Status.INVALID_INPUT, NAN, NAN_DERIVED, 0)
     # Use an initial guess of rho as if the fluid is an ideal gas
     v: float = math.log(p / (R * T))  # rho = exp(v)
     rho: float
@@ -98,15 +95,14 @@ def rho_from_pT(
         rho = math.exp(v)
         status, Lr, L0 = backend.eval_groups(T, rho, z)
         if status != Status.OK:
-            return (status, NAN, NAN_RESIDUAL, NAN_IDEAL, ii)
+            return (status, NAN, NAN_DERIVED, ii)
 
         Q: float = 1.0 + 2.0 * Lr.r01 + Lr.r02
         if not (Q > 0.0):
             return (
                 Status.MECHANICALLY_UNSTABLE,
                 NAN,
-                NAN_RESIDUAL,
-                NAN_IDEAL,
+                NAN_DERIVED,
                 ii,
             )
         Z: float = 1.0 + Lr.r01
@@ -114,7 +110,7 @@ def rho_from_pT(
         F: float = rho * R * T * Z / p - 1.0
         if abs(F) < opts.tol_F:
             # Solver tolerance has been met - success!
-            return (Status.OK, rho, Lr, L0, ii)
+            return (Status.OK, rho, derived(Lr, L0, T, rho), ii)
         # Otherwise, keep iterating...
         if ii == opts.max_iter:
             break  # Out of steps: save compute, don't take another step
@@ -124,4 +120,4 @@ def rho_from_pT(
         v += dv
     # The solution never converges within opts.max_iter steps, so report
     # the last set of values
-    return (Status.NOT_CONVERGED, rho, Lr, L0, opts.max_iter)
+    return (Status.NOT_CONVERGED, rho, derived(Lr, L0, T, rho), opts.max_iter)
