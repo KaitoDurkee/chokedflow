@@ -10,7 +10,7 @@ import math
 from collections.abc import Sequence
 
 from chokedflow.backends.protocol import NAN, Backend, FluidConstants
-from chokedflow.groups import Derived, derived
+from chokedflow.groups import Derived
 from chokedflow.inputs import StagnationInput
 from chokedflow.options import SolverOptions
 from chokedflow.results import Result
@@ -21,7 +21,7 @@ from chokedflow.solvers.sonic import (
     solve_sonic,
     sonic_response,
 )
-from chokedflow.states import rho_from_pT
+from chokedflow.states import state_from_pT
 from chokedflow.status import CheckLevel, Status
 from chokedflow.validation import check_state
 
@@ -177,9 +177,9 @@ def run(
     c: FluidConstants = backend.constants()
     basic: bool = opts.checks >= CheckLevel.BASIC
     status: Status
-    margin: float  # K
-    note: str
     if basic:
+        margin: float  # K
+        note: str
         status, margin, note = check_state(
             backend, z, p0, T0, 'stagnation', 'p0', 'T0'
         )
@@ -190,7 +190,9 @@ def run(
             return res
 
     # Calculate stagnation state (rho0, sigma0, h0)
-    status, rho0, Lr, L0, _ = rho_from_pT(backend, c.R, p0, T0, z, opts)
+    rho0: float
+    d0: Derived
+    status, rho0, d0, _ = state_from_pT(backend, c.R, p0, T0, z, opts)
     if status != Status.OK:
         res.status = status
         res.message = (
@@ -198,10 +200,10 @@ def run(
             f'p0={p0!r}, T0={T0!r}'
         )
         return res
-
-    d0: Derived = derived(Lr, L0, T0, rho0)
     sigma0: float = d0.S  # dimensionless, s0/R
     h0_R: float = T0 * d0.H  # K, h0/R
+
+    # Set up initial guess
     x0: tuple[float, float]
     if guess is not None:
         x0 = (math.log(guess[0]), math.log(guess[1]))
