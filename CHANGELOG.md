@@ -18,6 +18,17 @@ uses [Semantic Versioning](https://semver.org/).
   sensitivities of every input mode
 - `validation.check_state`: the EOS range and saturation checks of one
   state, with a note for each failed check
+- Static inputs (`StaticInput`: p1, T1 at the upstream pressure tap),
+  solved with the approach velocity from continuity with the actual mass
+  flow; the stagnation state (`p0`, `T0`, `rho0`) and C* are derived from
+  it, and the station 1 state is recorded in `Result.p1`, `T1`, `rho1`, and
+  `u1`
+- `Result.mdot`, the actual mass flow Cd (pi d^2 / 4) G*, for every input
+  mode when a meter is given
+- Sensitivities of ln mdot (`Result.dlnmdot_dln*`) with respect to the
+  measured pressure and temperature, Cd, d, and D
+- `states.state_from_hs`: the state from enthalpy and entropy
+- The meter (`d`, `D`, `beta`, `Cd`) is recorded in every `Result`
 
 ### Changed
 
@@ -30,6 +41,9 @@ uses [Semantic Versioning](https://semver.org/).
 - `states.rho_from_pT` renamed to `states.state_from_pT`; it returns the
   derived properties (`Derived`) at the solved density instead of the raw
   Helmholtz groups
+- `Meter` takes the throat diameter `d` (required) and the upstream pipe
+  diameter `D` (default inf) instead of `beta`, which is now derived as
+  d / D; `solve()` and the mode solvers take it as the keyword-only `meter`
 
 ### Fixed
 

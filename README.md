@@ -20,8 +20,10 @@ elevated pressure or low temperature.
 
 ## Features
 
-- Sonic state, throat mass flux, and critical flow function from upstream
-  stagnation conditions
+- Sonic state, throat mass flux, mass flow, and critical flow function from
+  upstream stagnation conditions, or from the static pressure and
+  temperature in a pipe of finite diameter, with the approach velocity from
+  continuity with the actual mass flow
 - Real-gas thermodynamics through reduced Helmholtz-energy derivatives,
   following the conventions of NIST and the teqp library (molar basis,
   natural variables T and rho)
@@ -31,17 +33,17 @@ elevated pressure or low temperature.
   (`'CO2'`)
 - Analytic Jacobians: Newton iterations converge quadratically, with no
   numerical derivatives
-- Opt-in sensitivities d ln C\*/d ln p0 and d ln C\*/d ln T0 for uncertainty
-  propagation
+- Opt-in sensitivities for uncertainty propagation: d ln C\* with respect
+  to ln p0 and ln T0, and d ln mdot with respect to the logarithms of the
+  measured pressure and temperature, Cd, and the throat and pipe diameters
 - Equation-of-state range and saturation-margin checks at the stagnation and
   throat states, on by default: states outside the EOS limits, at or inside
   the saturation dome, or possibly solid are flagged with explicit status
   codes instead of exceptions in the numerical kernel
 - Ideal-gas backend for closed-form checks and teaching
 
-Planned: REFPROP backend, upstream static and recovery-temperature inputs with
-finite inlet area, discharge-coefficient models, CSV batch processing, and a
-command-line interface.
+Planned: REFPROP backend, recovery-temperature inputs, discharge-coefficient
+models, CSV batch processing, and a command-line interface.
 
 ## Installation
 
