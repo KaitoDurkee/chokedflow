@@ -17,7 +17,6 @@ the throat mass flux.
 import math
 from collections.abc import Sequence
 
-from chokedflow._numerics import solve_2x2
 from chokedflow.backends.protocol import NAN, Backend, FluidConstants
 from chokedflow.groups import Derived, derived
 from chokedflow.inputs import StagnationInput
@@ -28,6 +27,7 @@ from chokedflow.solvers.sonic import (
     initial_guess,
     jacobian,
     solve_sonic,
+    sonic_response,
 )
 from chokedflow.states import rho_from_pT
 from chokedflow.status import CheckLevel, Status
@@ -79,20 +79,19 @@ def sensitivities(
     dlnrho0: float = d0.Z / d0.Q
     dsigma0: float = -d0.B * dlnrho0
     dh0_R: float = T0 * d0.Dd_H * dlnrho0
-    status, du, dv = solve_2x2(*J, dsigma0, dh0_R / T_s)
+    dlngstar: float
+    status, dlngstar = sonic_response(J, d_star, T_s, dsigma0, dh0_R)
     if status != Status.OK:
         return (NAN, NAN)
-    dlngstar: float = (-d_star.Dt_g * du + d_star.Dd_g * dv) / d_star.g
     dlnCstar_dlnp0: float = 0.5 * dlngstar - 1.0
 
     # solve for partial derivative of ln C* with respect to ln T0, at fixed p0
     dlnrho0 = -d0.B / d0.Q
     dsigma0 = d0.C - d0.B * dlnrho0
     dh0_R = T0 * (d0.H - d0.Dt_H + d0.Dd_H * dlnrho0)
-    status, du, dv = solve_2x2(*J, dsigma0, dh0_R / T_s)
+    status, dlngstar = sonic_response(J, d_star, T_s, dsigma0, dh0_R)
     if status != Status.OK:
         return (NAN, NAN)
-    dlngstar = (-d_star.Dt_g * du + d_star.Dd_g * dv) / d_star.g
     dlnCstar_dlnT0: float = 0.5 * dlngstar + 0.5
 
     return (dlnCstar_dlnp0, dlnCstar_dlnT0)

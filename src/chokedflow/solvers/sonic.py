@@ -234,7 +234,43 @@ def sonic_response(
 ) -> tuple[Status, float]:
     """Return d ln g* for a change in the reference state or in k.
 
-    Not implemented yet; raises NotImplementedError.
+    Linear response of the converged sonic state, from the implicit
+    function theorem. With x = (ln T*, ln rho*) and parameters sigma_ref,
+    h_ref/R, and ln k, the residuals F(x) = 0 give
+
+        J dx = (dsigma, (dh_R + k g* dlnk / 2) / T_s)
+        d ln g* = (-D_tau g* d ln T* + D_delta g* d ln rho*) / g*
+
+    J is the Jacobian at the converged state, so no further equation of
+    state calls are needed. The response is linear in (dsigma, dh_R,
+    dlnk): a unit change in one of them, with the others zero, gives the
+    partial derivative of ln g* with respect to that parameter.
+
+    Args:
+        J: Jacobian (J11, J12, J21, J22) at the converged state, evaluated
+            with the same T_s and k as the solve.
+        d_star: Derived quantities at the converged sonic state.
+        T_s: Scaling temperature used in the solve, K.
+        dsigma: Change in the reference entropy, s/R (dimensionless).
+        dh_R: Change in the reference enthalpy divided by R, K.
+        k: Approach kinetic-energy coefficient used in the solve, in
+            m^6/mol^2; 0 for stagnation inputs. Keyword-only.
+        dlnk: Change in ln k (dimensionless); has no effect when k is 0.
+            Keyword-only.
+
+    Returns:
+        A tuple (status, dlngstar). Status is OK with dlngstar = d ln g* on
+        success; otherwise it is the status of the 2x2 solve (for
+        example SINGULAR_JACOBIAN) and dlngstar is NaN.
 
     """
-    raise NotImplementedError
+    status: Status
+    du: float  # d ln T*
+    dv: float  # d ln rho*
+    status, du, dv = solve_2x2(
+        *J, dsigma, (dh_R + 0.5 * k * d_star.g * dlnk) / T_s
+    )
+    if status != Status.OK:
+        return (status, NAN)
+    dlngstar: float = (-d_star.Dt_g * du + d_star.Dd_g * dv) / d_star.g
+    return (Status.OK, dlngstar)
