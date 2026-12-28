@@ -27,6 +27,9 @@ uses [Semantic Versioning](https://semver.org/).
 - Both state checks now always run at the stagnation state, so
   `Result.sat_margin_K` and a note from each failed check are recorded even
   when the state is out of range
+- `states.rho_from_pT` renamed to `states.state_from_pT`; it returns the
+  derived properties (`Derived`) at the solved density instead of the raw
+  Helmholtz groups
 
 ### Fixed
 

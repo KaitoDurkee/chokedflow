@@ -2,7 +2,8 @@
 
 The solvers work in the natural variables (T, rho), but measurements give
 pressure and temperature. The functions here convert measured inputs into
-(T, rho) states, using the same backend groups as the rest of the kernel.
+full thermodynamic states, using the same backend groups as the rest of the
+kernel.
 
 Conventions:
 
@@ -10,11 +11,12 @@ Conventions:
   equation of state, J/(mol-K).
 - Each function returns a tuple that starts with a Status. Failures are
   reported through the status, with NaN outputs, not by raising.
-- Each solved state is returned with its Helmholtz groups, so callers can
-  compute properties at that state without another backend evaluation.
+- Each solved state is returned with its derived properties (a Derived:
+  Z, h, s, c_v, the sound-speed group, and their log-derivatives), so
+  callers need no further backend evaluation at that state.
 - States are fixed on the root reached from the ideal-gas starting point.
-  Phase is not tested here; the opt-in checks in validation handle
-  saturation and EOS limits.
+  Phase is not tested here; the checks in validation handle saturation
+  and EOS limits.
 """
 
 import math
@@ -41,7 +43,7 @@ def rho_from_pT(
     z: Sequence[float],
     opts: SolverOptions,
 ) -> tuple[Status, float, ResidualGroups, IdealGroups, int]:
-    """Solve for the molar density at a given pressure and temperature.
+    """Fix the thermodynamic state at a given pressure and temperature.
 
     Finds rho such that p(T, rho) = p, by Newton iteration in v = ln(rho)
     on the relative pressure residual
@@ -56,12 +58,12 @@ def rho_from_pT(
     the starting point is the solution, and zero steps are taken.
 
     Convergence is tested on |F| < opts.tol_F before any step, so the
-    returned groups always belong to the returned density.
+    returned derived properties always belong to the returned density.
 
     At a subcritical temperature with p above the saturation pressure, the
     result may be a metastable vapor root rather than the stable liquid.
-    This function does not test phase; that is the job of the opt-in
-    checks in validation.
+    This function does not test phase; that is the job of the checks in
+    validation.
 
     Args:
         backend: Property backend.
@@ -72,20 +74,19 @@ def rho_from_pT(
         opts: Solver options. Uses tol_F, max_iter, and max_step.
 
     Returns:
-        A tuple (status, rho, residual, ideal, iterations), where rho is
-        the molar density in mol/m^3, residual and ideal are the groups
-        evaluated at rho, and iterations is the number of Newton steps
-        applied. Status is:
+        A tuple (status, rho, d, iterations), where rho is the molar
+        density in mol/m^3, d is the Derived at (T, rho), and iterations
+        is the number of Newton steps applied. Status is:
 
         - Status.OK: converged.
         - Status.NOT_CONVERGED: opts.max_iter steps taken without meeting
-          tol_F; rho and the groups are the last evaluated state.
+          tol_F; rho and d are the last evaluated state.
         - Status.MECHANICALLY_UNSTABLE: an iterate had Q <= 0.
         - Status.INVALID_INPUT: p or T not finite and positive.
         - Any non-OK status returned by the backend.
 
-        For every status other than OK and NOT_CONVERGED, rho and the
-        groups are NaN.
+        For every status other than OK and NOT_CONVERGED, rho is NaN and
+        d is NAN_DERIVED.
 
     """
     if not (0.0 < p < math.inf and 0.0 < T < math.inf):

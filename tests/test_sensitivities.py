@@ -29,12 +29,11 @@ import math
 import pytest
 
 from chokedflow.backends.ideal import IdealGasBackend
-from chokedflow.groups import derived
 from chokedflow.inputs import StagnationInput
 from chokedflow.options import SolverOptions
 from chokedflow.solvers.sonic import initial_guess, jacobian, solve_sonic
 from chokedflow.solvers.stagnation import run, sensitivities
-from chokedflow.states import rho_from_pT
+from chokedflow.states import state_from_pT
 from chokedflow.status import CheckLevel, Status
 from toy_backends import FailingBackend, LimitedBackend, VirialBackend
 
@@ -51,9 +50,8 @@ REL_IDENTITY = 1e-10  # exact identities
 def _kernel_inputs(backend, p0, T0):
     """d0, d_star, T0, J, T_s at the converged sonic state, by hand."""
     R = backend.constants().R
-    status, rho0, Lr, L0, _ = rho_from_pT(backend, R, p0, T0, PURE, OPTS)
+    status, rho0, d0, _ = state_from_pT(backend, R, p0, T0, PURE, OPTS)
     assert status == Status.OK
-    d0 = derived(Lr, L0, T0, rho0)
     status, x, d_star, _, _ = solve_sonic(
         backend,
         PURE,
