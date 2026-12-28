@@ -38,55 +38,81 @@ def initial_guess(T0: float, rho0: float, W0: float) -> tuple[float, float]:
 
 
 def residuals(
-    d: Derived, T: float, sigma0: float, h0_R: float, T_s: float
+    d: Derived,
+    T: float,
+    sigma_ref: float,
+    h_ref_R: float,
+    T_s: float,
+    *,
+    k: float = 0.0,
 ) -> tuple[float, float]:
     """Evaluate the sonic-state residuals at one candidate state.
 
-        F1 = S - sigma0
-        F2 = (T E - h0/R) / T_s
+        F1 = S - sigma_ref
+        F2 = (T E - k g / 2 - h_ref/R) / T_s
 
-    F1 is zero on the stagnation isentrope. F2 is zero when the static
-    enthalpy plus the kinetic energy at sonic velocity equals the stagnation
-    enthalpy.
+    The reference state is the stagnation state for stagnation inputs
+    (k = 0), or the upstream static state for static inputs (k > 0). F1 is
+    zero on the reference isentrope. F2 is zero when the static enthalpy
+    plus the kinetic energy at sonic velocity equals the reference enthalpy
+    plus the approach kinetic energy, k g / 2 per unit R, which uses the
+    actual mass flow.
 
     Args:
         d: Derived quantities at the candidate state.
         T: Temperature of the candidate state, K.
-        sigma0: Stagnation entropy, s0/R (dimensionless).
-        h0_R: Stagnation enthalpy divided by R, K.
+        sigma_ref: Entropy of the reference state, s/R (dimensionless).
+        h_ref_R: Enthalpy of the reference state divided by R, K.
         T_s: Scaling temperature, K.
+        k: Approach kinetic-energy coefficient (Cd beta^2 / rho1)^2, in
+            m^6/mol^2, with rho1 the upstream molar density; 0 for
+            stagnation inputs. Keyword-only.
 
     Returns:
         (F1, F2), both dimensionless.
 
     """
-    return (d.S - sigma0, (T * d.E - h0_R) / T_s)
+    return (d.S - sigma_ref, (T * d.E - 0.5 * k * d.g - h_ref_R) / T_s)
 
 
 def jacobian(
-    d: Derived, T: float, T_s: float
+    d: Derived,
+    T: float,
+    T_s: float,
+    *,
+    k: float = 0.0,
 ) -> tuple[float, float, float, float]:
     """Analytic Jacobian of the residuals with respect to (ln T, ln rho).
 
         J11 = dF1/d ln T   = C               (c_v / R)
         J12 = dF1/d ln rho = -B              (Maxwell relation)
-        J21 = dF2/d ln T   = (T / T_s) (E - D_tau E)
-        J22 = dF2/d ln rho = (T / T_s) D_delta E
+        J21 = dF2/d ln T   = (T (E - D_tau E) + k D_tau g / 2) / T_s
+        J22 = dF2/d ln rho = (T D_delta E - k D_delta g / 2) / T_s
 
     The E term in J21 comes from differentiating the explicit factor T;
-    the minus sign on D_tau E arises because D_tau = d/d ln(1/T).
+    the minus sign on D_tau E, and the plus sign on the k term, arise
+    because D_tau = d/d ln(1/T).
 
     Args:
         d: Derived quantities at the state.
         T: Temperature of the state, K.
         T_s: Scaling temperature, K (the same value used in residuals).
+        k: Approach kinetic-energy coefficient (Cd beta^2 / rho1)^2, in
+            m^6/mol^2, with rho1 the upstream molar density (the same
+            value used in residuals); 0 for stagnation inputs. Keyword-only.
 
     Returns:
         (J11, J12, J21, J22), row by row.
 
     """
     T_ratio: float = T / T_s
-    return (d.C, -d.B, T_ratio * (d.E - d.Dt_E), T_ratio * d.Dd_E)
+    g_deriv_factor: float = 0.5 * k / T_s
+    return (
+        d.C,
+        -d.B,
+        T_ratio * (d.E - d.Dt_E) + g_deriv_factor * d.Dt_g,
+        T_ratio * d.Dd_E - g_deriv_factor * d.Dd_g,
+    )
 
 
 def solve_sonic(
@@ -97,6 +123,8 @@ def solve_sonic(
     T_s: float,
     x0: tuple[float, float],
     opts: SolverOptions,
+    *,
+    k: float = 0.0,
 ) -> tuple[Status, tuple[float, float], Derived, int, float]:
     """Solve for the sonic state by damped Newton iteration.
 
@@ -119,6 +147,9 @@ def solve_sonic(
         x0: Starting point (ln T, ln rho), e.g. from initial_guess or a
             neighboring solution.
         opts: Solver options; uses tol_F, max_iter, and max_step.
+        k: Approach kinetic-energy coefficient (Cd beta^2 / rho1)^2, in
+            m^6/mol^2, with rho1 the upstream molar density; 0 for
+            stagnation inputs. Keyword-only.
 
     Returns:
         A tuple (status, x, d, iterations, F_norm), where x is
@@ -143,7 +174,7 @@ def solve_sonic(
         if status != Status.OK:
             return (status, (NAN, NAN), NAN_DERIVED, ii, NAN)
         d: Derived = derived(Lr, L0, T, rho)
-        F1, F2 = residuals(d, T, sigma0, h0_R, T_s)
+        F1, F2 = residuals(d, T, sigma0, h0_R, T_s, k=k)
         aF1: float = abs(F1)
         aF2: float = abs(F2)
         # Catch NaNs, if one appears
@@ -154,7 +185,7 @@ def solve_sonic(
         # Otherwise, keep iterating...
         if ii == opts.max_iter:
             break  # Out of steps: save compute, don't take another step
-        status, dx1, dx2 = solve_2x2(*jacobian(d, T, T_s), -F1, -F2)
+        status, dx1, dx2 = solve_2x2(*jacobian(d, T, T_s, k=k), -F1, -F2)
         if status != Status.OK:
             return (status, x, d, ii, Fn)
         dx: tuple[float, ...] = limit_step((dx1, dx2), opts.max_step)
@@ -189,3 +220,21 @@ def critical_flow_function(
 
     """
     return R * math.sqrt(g_star * T0) / p0
+
+
+def sonic_response(
+    J: tuple[float, float, float, float],
+    d_star: Derived,
+    T_s: float,
+    dsigma: float,
+    dh_R: float,
+    *,
+    k: float = 0.0,
+    dlnk: float = 0.0,
+) -> tuple[Status, float]:
+    """Return d ln g* for a change in the reference state or in k.
+
+    Not implemented yet; raises NotImplementedError.
+
+    """
+    raise NotImplementedError
