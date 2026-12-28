@@ -36,12 +36,12 @@ from chokedflow.groups import derived
 from chokedflow.inputs import Mode, StagnationInput
 from chokedflow.options import SolverOptions
 from chokedflow.results import Result
-from chokedflow.solvers.stagnation import (
+from chokedflow.solvers.sonic import (
     critical_flow_function,
     initial_guess,
-    run,
     solve_sonic,
 )
+from chokedflow.solvers.stagnation import run
 from chokedflow.status import CheckLevel, Status
 from toy_backends import (
     FailingBackend,

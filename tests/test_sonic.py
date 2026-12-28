@@ -1,4 +1,4 @@
-"""Tests for the stagnation-input sonic solver core.
+"""Tests for the shared sonic-state kernel with stagnation inputs (k = 0).
 
 Covers initial_guess, residuals, jacobian, solve_sonic and
 critical_flow_function. Backends:
@@ -9,6 +9,8 @@ critical_flow_function. Backends:
 - Failing backend: status propagation.
 
 Unknowns are x = (ln T*, ln rho*). The scaling temperature T_s is T0.
+Approach kinetic energy (k > 0) and sonic_response are tested in
+test_sonic_approach.py.
 """
 
 import dataclasses
@@ -19,7 +21,7 @@ import pytest
 from chokedflow.backends.ideal import R_UNIVERSAL, IdealGasBackend
 from chokedflow.groups import derived
 from chokedflow.options import SolverOptions
-from chokedflow.solvers.stagnation import (
+from chokedflow.solvers.sonic import (
     critical_flow_function,
     initial_guess,
     jacobian,
@@ -158,13 +160,13 @@ def test_residuals_zero_at_ideal_sonic_state(gamma):
     assert abs(F2) < 1e-12
 
 
-def _jacobian_fd_check(backend, sigma0, h0_R, x):
+def _jacobian_fd_check(backend, sigma0, h0_R, x, k=0.0):
     def F(xx):
         d, T = _derived_at(backend, xx)
-        return residuals(d, T, sigma0, h0_R, T0)
+        return residuals(d, T, sigma0, h0_R, T0, k=k)
 
     d, T = _derived_at(backend, x)
-    J = jacobian(d, T, T0)
+    J = jacobian(d, T, T0, k=k)
     h = 1e-6
     cols = []
     for j in range(2):

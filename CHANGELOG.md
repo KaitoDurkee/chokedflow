@@ -9,11 +9,24 @@ uses [Semantic Versioning](https://semver.org/).
 ### Added
 
 - Saturation-margin check at the stagnation and throat states
-  (CheckLevel.BASIC and above), reported in Result.sat_margin_K; states at
-  or inside the saturation dome, or possibly solid below the triple-point
-  pressure, are flagged TWO_PHASE
-- Backend.saturation_temperature, and T_triple and p_triple in
-  FluidConstants
+  (`CheckLevel.BASIC` and above), reported in `Result.sat_margin_K`; states
+  at or inside the saturation dome, or possibly solid below the triple-point
+  pressure, are flagged `TWO_PHASE`
+- `Backend.saturation_temperature`, and `T_triple` and `p_triple` in
+  `FluidConstants`
+- `solvers.sonic.sonic_response`: the implicit-function step shared by the
+  sensitivities of every input mode
+- `validation.check_state`: the EOS range and saturation checks of one
+  state, with a note for each failed check
+
+### Changed
+
+- The shared solver kernel moved from `solvers/stagnation.py` to
+  `solvers/sonic.py`; `residuals`, `jacobian`, and `solve_sonic` accept an
+  approach kinetic-energy coefficient `k` (0 for stagnation inputs)
+- Both state checks now always run at the stagnation state, so
+  `Result.sat_margin_K` and a note from each failed check are recorded even
+  when the state is out of range
 
 ### Fixed
 

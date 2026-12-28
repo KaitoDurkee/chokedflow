@@ -32,13 +32,8 @@ from chokedflow.backends.ideal import IdealGasBackend
 from chokedflow.groups import derived
 from chokedflow.inputs import StagnationInput
 from chokedflow.options import SolverOptions
-from chokedflow.solvers.stagnation import (
-    initial_guess,
-    jacobian,
-    run,
-    sensitivities,
-    solve_sonic,
-)
+from chokedflow.solvers.sonic import initial_guess, jacobian, solve_sonic
+from chokedflow.solvers.stagnation import run, sensitivities
 from chokedflow.states import rho_from_pT
 from chokedflow.status import CheckLevel, Status
 from toy_backends import FailingBackend, LimitedBackend, VirialBackend
