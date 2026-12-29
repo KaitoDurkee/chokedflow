@@ -30,28 +30,54 @@ class Result:
         status: Outcome of the solve. OK only if the solve converged and
             every requested check passed.
         mode: Input mode that produced this result.
-        p0: Stagnation pressure, Pa.
-        T0: Stagnation temperature, K.
+        d: Throat diameter, m; NaN without a meter.
+        D: Upstream pipe diameter, m; NaN without a meter.
+        beta: Diameter ratio d / D used in the solve; 0 without a meter.
+        Cd: Discharge coefficient used in the solve; 1 without a meter.
+        p0: Stagnation pressure, Pa; an input for stagnation inputs, derived
+            otherwise.
+        T0: Stagnation temperature, K; an input for stagnation inputs,
+            derived otherwise.
         rho0: Stagnation molar density, mol/m^3.
+        p1: Static pressure at station 1, Pa; NaN for stagnation inputs.
+        T1: Static temperature at station 1, K; NaN for stagnation inputs.
+        rho1: Molar density at station 1, mol/m^3.
+        u1: Approach velocity at station 1, m/s, from continuity with the
+            actual mass flow.
         T_star: Throat (sonic) temperature, K.
         rho_star: Throat molar density, mol/m^3.
         p_star: Throat pressure, Pa.
         a_star: Throat sound speed, m/s.
-        G_star: Throat mass flux, kg/(m^2 s).
+        G_star: Ideal throat mass flux, kg/(m^2 s).
         C_star: Critical flow function, dimensionless, defined so that the
             ideal mass flow is A* C* p0 sqrt(M / (R T0)).
+        mdot: Actual mass flow Cd (pi d^2 / 4) G*, kg/s; NaN without a
+            meter.
         iterations: Newton steps taken by the sonic solve.
         residual_norm: Largest residual magnitude at the returned state;
             NaN if the solve did not reach a finite residual.
         checks: Validation level that was applied.
-        sat_margin_K: T* - T_dew(p*), or T0 - T_dew(p0) if the solve
-            stops at the stagnation state checks, in K; NaN when the state
-            is supercritical, below the triple-point pressure, an
-            ideal gas, or unchecked (CheckLevel.NONE).
-        dlnCstar_dlnp0: Sensitivity d ln C* / d ln p0; NaN unless
+        sat_margin_K: Saturation margin T - T_dew(p), K: at the throat, or
+            at the first checked state (stagnation or station 1) if the
+            solve stops there; NaN when the state is supercritical, below
+            the triple-point pressure, an ideal gas, or unchecked
+            (CheckLevel.NONE).
+        dlnCstar_dlnp0: Sensitivity d ln C* / d ln p0 (stagnation inputs);
+            NaN unless requested.
+        dlnCstar_dlnT0: Sensitivity d ln C* / d ln T0 (stagnation inputs);
+            NaN unless requested.
+        dlnmdot_dlnp0: Sensitivity d ln mdot / d ln p0 (stagnation inputs);
+            NaN unless requested.
+        dlnmdot_dlnT0: Sensitivity d ln mdot / d ln T0 (stagnation inputs);
+            NaN unless requested.
+        dlnmdot_dlnp1: Sensitivity d ln mdot / d ln p1 (static inputs); NaN
+            unless requested.
+        dlnmdot_dlnT1: Sensitivity d ln mdot / d ln T1 (static inputs); NaN
+            unless requested.
+        dlnmdot_dlnCd: Sensitivity d ln mdot / d ln Cd; NaN unless
             requested.
-        dlnCstar_dlnT0: Sensitivity d ln C* / d ln T0; NaN unless
-            requested.
+        dlnmdot_dlnd: Sensitivity d ln mdot / d ln d; NaN unless requested.
+        dlnmdot_dlnD: Sensitivity d ln mdot / d ln D; NaN unless requested.
         backend: Name of the property backend.
         backend_version: Version of the property backend.
         fluid_id: Canonical chokedflow fluid identifier.
@@ -62,10 +88,20 @@ class Result:
 
     status: Status = Status.NOT_CONVERGED
     mode: Mode | None = None
+    # meter
+    d: float = NAN  # m, throat diameter
+    D: float = NAN  # m, upstream pipe diameter
+    beta: float = NAN  # d / D
+    Cd: float = NAN  # actual / ideal mass flow
     # stagnation state
     p0: float = NAN  # Pa
     T0: float = NAN  # K
     rho0: float = NAN  # mol/m^3
+    # upstream static state (station 1)
+    p1: float = NAN  # Pa
+    T1: float = NAN  # K
+    rho1: float = NAN  # mol/m^3
+    u1: float = NAN  # m/s, approach velocity
     # throat (sonic) state
     T_star: float = NAN  # K
     rho_star: float = NAN  # mol/m^3
@@ -73,15 +109,23 @@ class Result:
     a_star: float = NAN  # m/s
     G_star: float = NAN  # mass flux, kg/(m^2 s)
     C_star: float = NAN  # NIST form: mdot = Cd A* C* p0 sqrt(M/(R T0))
+    mdot: float = NAN  # kg/s, Cd (pi d^2 / 4) G*
     # solver diagnostics
     iterations: int = 0
     residual_norm: float = NAN
     checks: CheckLevel = CheckLevel.NONE
-    # T* - T_sat(p*), K; NaN if not checked or supercritical
+    # T - T_dew(p), K, at the throat or the first failed state
     sat_margin_K: float = NAN
     # sensitivities (NaN unless requested)
     dlnCstar_dlnp0: float = NAN
     dlnCstar_dlnT0: float = NAN
+    dlnmdot_dlnp0: float = NAN
+    dlnmdot_dlnT0: float = NAN
+    dlnmdot_dlnp1: float = NAN
+    dlnmdot_dlnT1: float = NAN
+    dlnmdot_dlnCd: float = NAN
+    dlnmdot_dlnd: float = NAN
+    dlnmdot_dlnD: float = NAN
     # provenance
     backend: str = ''
     backend_version: str = ''

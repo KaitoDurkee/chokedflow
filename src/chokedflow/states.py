@@ -22,7 +22,7 @@ Conventions:
 import math
 from collections.abc import Sequence
 
-from chokedflow._numerics import clamp
+from chokedflow._numerics import clamp, limit_step, solve_2x2
 from chokedflow.backends.protocol import NAN, Backend
 from chokedflow.groups import NAN_DERIVED, Derived, derived
 from chokedflow.options import SolverOptions
@@ -113,3 +113,99 @@ def state_from_pT(
     # The solution never converges within opts.max_iter steps, so report
     # the last set of values
     return (Status.NOT_CONVERGED, rho, derived(Lr, L0, T, rho), opts.max_iter)
+
+
+def state_from_hs(
+    backend: Backend,
+    h_R: float,
+    sigma: float,
+    z: Sequence[float],
+    x0: tuple[float, float],
+    opts: SolverOptions,
+) -> tuple[Status, float, float, Derived, int]:
+    """Fix the thermodynamic state at a given enthalpy and entropy.
+
+    Solves, by damped Newton iteration in x = (ln T, ln rho),
+
+        F1 = s/R - sigma            = 0
+        F2 = (T H - h_R) / T_s      = 0
+
+    with H = h/(R T). T_s is the starting temperature exp(x0[0]), held
+    fixed for the whole solve so that the analytic Jacobian stays exact;
+    F2 is the enthalpy error in units of R T_s, so both residuals are
+    dimensionless and are compared with opts.tol_F. h_R is not used as the
+    scale, because enthalpy depends on the reference state and h_R may be
+    zero or negative.
+
+    Used for the stagnation state of the static and recovery modes, from
+    h0 = h1 + kinetic energy and s0 = s1. Phase is not tested here.
+
+    Args:
+        backend: Property backend.
+        h_R: Enthalpy divided by R, K, on the backend's reference state.
+        sigma: Entropy divided by R (dimensionless), on the backend's
+            reference state.
+        z: Mole fractions, passed through to the backend.
+        x0: Starting point (ln T, ln rho), with T in K and rho in mol/m^3,
+            such as a nearby known state; the static and recovery solvers
+            use station 1. Both components must be finite.
+        opts: Solver options: tol_F, max_iter, and max_step.
+
+    Returns:
+        A tuple (status, T, rho, d, iterations), with T in K, rho in
+        mol/m^3, d the Derived at (T, rho), and iterations the number of
+        Newton steps taken. Status is:
+
+        - Status.OK: converged.
+        - Status.NOT_CONVERGED: opts.max_iter steps taken without meeting
+          tol_F; T, rho, and d are the last evaluated state.
+        - Status.INVALID_INPUT: h_R, sigma, or x0 not finite.
+        - Any non-OK status from the backend or the 2x2 solve.
+
+        For every status other than OK and NOT_CONVERGED, T and rho are NaN
+        and d is NAN_DERIVED.
+
+    """
+    if not (
+        -math.inf < h_R < math.inf
+        and -math.inf < sigma < math.inf
+        and -math.inf < x0[0] < math.inf
+        and -math.inf < x0[1] < math.inf
+    ):
+        return (Status.INVALID_INPUT, NAN, NAN, NAN_DERIVED, 0)
+    T_s: float = math.exp(x0[0])  # K, energy residual's scaling temperature
+    x: tuple[float, float] = (x0[0], x0[1])
+    for ii in range(opts.max_iter + 1):
+        T: float = math.exp(x[0])
+        rho: float = math.exp(x[1])
+        status, Lr, L0 = backend.eval_groups(T, rho, z)
+        if status != Status.OK:
+            return (status, NAN, NAN, NAN_DERIVED, ii)
+
+        d: Derived = derived(Lr, L0, T, rho)
+        T_ratio: float = T / T_s
+        F1: float = d.S - sigma
+        F2: float = T_ratio * d.H - h_R / T_s
+
+        # Both comparisons are False for NaN, so a NaN residual never counts
+        # as converged
+        if abs(F1) < opts.tol_F and abs(F2) < opts.tol_F:
+            # Solver tolerance has been met - success!
+            return (Status.OK, T, rho, d, ii)
+        # Otherwise, keep iterating...
+        if ii == opts.max_iter:
+            break  # Out of steps: save compute, don't take another step
+        J: tuple[float, float, float, float] = (
+            d.C,
+            -d.B,
+            T_ratio * (d.H - d.Dt_H),
+            T_ratio * d.Dd_H,
+        )
+        status, dx1, dx2 = solve_2x2(*J, -F1, -F2)
+        if status != Status.OK:
+            return (status, NAN, NAN, NAN_DERIVED, ii)
+        dx: tuple[float, ...] = limit_step((dx1, dx2), opts.max_step)
+        x = (x[0] + dx[0], x[1] + dx[1])
+    # The solution never converges within opts.max_iter steps, so report
+    # the last set of values
+    return (Status.NOT_CONVERGED, T, rho, d, opts.max_iter)

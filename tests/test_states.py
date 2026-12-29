@@ -1,7 +1,7 @@
 """Tests for states.state_from_pT and states.state_from_hs.
 
 state_from_pT(backend, R, p, T, z, opts) returns (status, rho, d,
-iterations). state_from_hs(backend, z, h_R, sigma, x0, opts) returns
+iterations). state_from_hs(backend, h_R, sigma, z, x0, opts) returns
 (status, T, rho, d, iterations): the state with enthalpy h = R h_R and
 entropy s = R sigma, by Newton iteration in (ln T, ln rho) from x0. It is
 used for the stagnation state of the static and recovery modes.
@@ -291,7 +291,7 @@ def _hs_case(be, T, p, shift=(0.03, -0.08)):
 def test_hs_ideal_round_trip(ideal, T, p):
     rho, h_R, sigma, x0 = _hs_case(ideal, T, p)
     status, T_out, rho_out, d, n = state_from_hs(
-        ideal, PURE, h_R, sigma, x0, OPTS
+        ideal, h_R, sigma, PURE, x0, OPTS
     )
     assert status == Status.OK
     assert T_out == pytest.approx(T, rel=1e-12)
@@ -305,7 +305,7 @@ def test_hs_virial_round_trip(B, T, p):
     be = VirialBackend(B)
     rho, h_R, sigma, x0 = _hs_case(be, T, p)
     status, T_out, rho_out, d, n = state_from_hs(
-        be, PURE, h_R, sigma, x0, OPTS
+        be, h_R, sigma, PURE, x0, OPTS
     )
     assert status == Status.OK
     assert T_out == pytest.approx(T, rel=1e-12)
@@ -318,7 +318,7 @@ def test_hs_converges_quadratically(B, T, p):
     """Exact Jacobian: few steps from a start a few percent away."""
     be = VirialBackend(B)
     _, h_R, sigma, x0 = _hs_case(be, T, p)
-    status, _, _, _, n = state_from_hs(be, PURE, h_R, sigma, x0, OPTS)
+    status, _, _, _, n = state_from_hs(be, h_R, sigma, PURE, x0, OPTS)
     assert status == Status.OK
     assert 1 <= n <= 5
 
@@ -326,7 +326,7 @@ def test_hs_converges_quadratically(B, T, p):
 def test_hs_returned_derived_belongs_to_returned_state():
     be = VirialBackend(5.0e-5)
     _, h_R, sigma, x0 = _hs_case(be, 300.0, 8.0e6)
-    _, T, rho, d, _ = state_from_hs(be, PURE, h_R, sigma, x0, OPTS)
+    _, T, rho, d, _ = state_from_hs(be, h_R, sigma, PURE, x0, OPTS)
     _, Lr, L0 = be.eval_groups(T, rho, PURE)
     assert d == derived(Lr, L0, T, rho)
     assert T * d.H == pytest.approx(h_R, rel=1e-12)
@@ -337,7 +337,7 @@ def test_hs_start_at_solution_takes_no_steps():
     be = VirialBackend(5.0e-5)
     rho, h_R, sigma, _ = _hs_case(be, 300.0, 8.0e6)
     x0 = (math.log(300.0), math.log(rho))
-    status, _, _, _, n = state_from_hs(be, PURE, h_R, sigma, x0, OPTS)
+    status, _, _, _, n = state_from_hs(be, h_R, sigma, PURE, x0, OPTS)
     assert status == Status.OK
     assert n == 0
 
@@ -346,7 +346,7 @@ def test_hs_step_limit_is_applied():
     be = VirialBackend(5.0e-5)
     _, h_R, sigma, x0 = _hs_case(be, 300.0, 8.0e6, shift=(0.2, -0.5))
     opts = dataclasses.replace(OPTS, max_step=0.01, max_iter=500)
-    status, _, _, _, n = state_from_hs(be, PURE, h_R, sigma, x0, opts)
+    status, _, _, _, n = state_from_hs(be, h_R, sigma, PURE, x0, opts)
     assert status == Status.OK
     assert n >= 50  # the largest component, 0.5, needs at least 50 steps
 
@@ -355,7 +355,7 @@ def test_hs_not_converged():
     be = VirialBackend(5.0e-5)
     _, h_R, sigma, x0 = _hs_case(be, 300.0, 8.0e6, shift=(0.2, -0.5))
     opts = dataclasses.replace(OPTS, max_iter=1)
-    status, T, rho, d, n = state_from_hs(be, PURE, h_R, sigma, x0, opts)
+    status, T, rho, d, n = state_from_hs(be, h_R, sigma, PURE, x0, opts)
     assert status == Status.NOT_CONVERGED
     assert n == 1
 
@@ -372,7 +372,7 @@ def test_hs_not_converged():
     ],
 )
 def test_hs_invalid_input(ideal, h_R, sigma, x0):
-    status, T, rho, d, n = state_from_hs(ideal, PURE, h_R, sigma, x0, OPTS)
+    status, T, rho, d, n = state_from_hs(ideal, h_R, sigma, PURE, x0, OPTS)
     assert status == Status.INVALID_INPUT
     assert math.isnan(T)
     assert math.isnan(rho)
@@ -386,7 +386,7 @@ def test_hs_negative_enthalpy_is_valid(ideal):
     offset = -2.0 * abs(h_R) - 1.0
     shifted = _ShiftedBackend(ideal, offset)
     status, T, _, _, _ = state_from_hs(
-        shifted, PURE, h_R + offset, sigma, x0, OPTS
+        shifted, h_R + offset, sigma, PURE, x0, OPTS
     )
     assert status == Status.OK
     assert T == pytest.approx(300.0, rel=1e-12)
@@ -408,7 +408,7 @@ class _ShiftedBackend:
 
 def test_hs_backend_error_propagates():
     status, T, rho, d, _ = state_from_hs(
-        FailingBackend(), PURE, 1000.0, 10.0, (5.7, 6.0), OPTS
+        FailingBackend(), 1000.0, 10.0, PURE, (5.7, 6.0), OPTS
     )
     assert status == Status.BACKEND_ERROR
     assert math.isnan(T)
@@ -433,7 +433,7 @@ def test_hs_coolprop_matches_flash(fluid_id, cp_name, T, p):
     h_R, sigma = _hs_at(be, T, rho)
     x0 = (math.log(T) - 0.01, math.log(rho) - 0.03)
     status, T_out, rho_out, _, _ = state_from_hs(
-        be, PURE, h_R, sigma, x0, OPTS
+        be, h_R, sigma, PURE, x0, OPTS
     )
     assert status == Status.OK
     state = CP.AbstractState('HEOS', cp_name)
