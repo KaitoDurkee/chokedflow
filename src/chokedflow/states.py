@@ -127,12 +127,12 @@ def state_from_hs(
 
     Solves, by damped Newton iteration in x = (ln T, ln rho),
 
-        F1 = s/R - sigma            = 0
-        F2 = (T H - h_R) / T_s      = 0
+        F1 = (T H - h_R) / T_s      = 0
+        F2 = s/R - sigma            = 0
 
     with H = h/(R T). T_s is the starting temperature exp(x0[0]), held
     fixed for the whole solve so that the analytic Jacobian stays exact;
-    F2 is the enthalpy error in units of R T_s, so both residuals are
+    F1 is the enthalpy error in units of R T_s, so both residuals are
     dimensionless and are compared with opts.tol_F. h_R is not used as the
     scale, because enthalpy depends on the reference state and h_R may be
     zero or negative.
@@ -184,8 +184,8 @@ def state_from_hs(
 
         d: Derived = derived(Lr, L0, T, rho)
         T_ratio: float = T / T_s
-        F1: float = d.S - sigma
-        F2: float = T_ratio * d.H - h_R / T_s
+        F1: float = T_ratio * d.H - h_R / T_s
+        F2: float = d.S - sigma
 
         # Both comparisons are False for NaN, so a NaN residual never counts
         # as converged
@@ -196,10 +196,10 @@ def state_from_hs(
         if ii == opts.max_iter:
             break  # Out of steps: save compute, don't take another step
         J: tuple[float, float, float, float] = (
-            d.C,
-            -d.B,
             T_ratio * (d.H - d.Dt_H),
             T_ratio * d.Dd_H,
+            d.C,
+            -d.B,
         )
         status, dx1, dx2 = solve_2x2(*J, -F1, -F2)
         if status != Status.OK:

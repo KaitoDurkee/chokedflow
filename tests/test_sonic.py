@@ -160,6 +160,34 @@ def test_residuals_zero_at_ideal_sonic_state(gamma):
     assert abs(F2) < 1e-12
 
 
+@pytest.mark.parametrize('gamma', GAMMAS)
+def test_residuals_energy_first_then_entropy(gamma):
+    """F1 is the energy residual and F2 the entropy residual."""
+    be = _ideal(gamma)
+    rho0 = P0 / (R * T0)
+    h0_R, sigma0, _ = _stagnation(be, P0, T0, rho0)
+    d, T = _derived_at(be, (math.log(0.9 * T0), math.log(0.7 * rho0)))
+    k = 3.0e-7
+    F1, F2 = residuals(d, T, h0_R, sigma0, T0, k=k)
+    assert F1 == (T * d.E - 0.5 * k * d.g - h0_R) / T0
+    assert F2 == d.S - sigma0
+
+
+@pytest.mark.parametrize('gamma', GAMMAS)
+def test_jacobian_ideal_gas_is_lower_triangular(gamma):
+    """For an ideal gas the energy residual does not depend on density, so
+    with (energy, entropy) against (ln T, ln rho) the Jacobian is lower
+    triangular: the energy equation fixes T, then entropy fixes rho."""
+    be = _ideal(gamma)
+    rho0 = P0 / (R * T0)
+    d, T = _derived_at(be, (math.log(0.85 * T0), math.log(0.6 * rho0)))
+    J11, J12, J21, J22 = jacobian(d, T, T0)
+    assert J12 == 0.0
+    assert J21 == pytest.approx(d.C, rel=1e-15)
+    assert J22 == pytest.approx(-1.0, rel=1e-15)
+    assert J11 > abs(J21)  # the energy row leads in ln T
+
+
 def _jacobian_fd_check(backend, h0_R, sigma0, x, k=0.0):
     def F(xx):
         d, T = _derived_at(backend, xx)
@@ -350,9 +378,9 @@ def test_solve_sonic_backend_error():
 # residual while the other is ~0 (the start is the exact ideal-gas solution).
 # ---------------------------------------------------------------------------
 
-# r02 = NaN -> Q, W, E, F2 are NaN; S and F1 are unaffected.
-# i00 = NaN -> S and F1 are NaN; E and F2 are unaffected.
-NAN_CASES = [('r02', 'F2'), ('i00', 'F1')]
+# r02 = NaN -> Q, W, E, F1 are NaN; S and F2 are unaffected.
+# i00 = NaN -> S and F2 are NaN; E and F1 are unaffected.
+NAN_CASES = [('r02', 'F1'), ('i00', 'F2')]
 
 
 def _nan_case(field):
