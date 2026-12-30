@@ -1,6 +1,12 @@
 """Sonic (throat) state from upstream static conditions (p1, T1).
 
-Not implemented yet.
+The static pressure and temperature are measured at a tap in the upstream
+pipe (station 1). The approach velocity follows from continuity with the
+actual mass flow, so the solve applies the shared sonic kernel
+(solvers.sonic) with station 1 as the reference state, the approach kinetic
+energy k g* / 2 with k = (Cd beta^2 / rho1)^2, and T_s = T1. The stagnation
+state (p0, T0) is then derived from h0 = h1 + u1^2 / 2 and s0 = s1, so that
+C* is defined on it, as in every mode.
 """
 
 import math

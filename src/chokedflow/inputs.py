@@ -43,8 +43,8 @@ class StagnationInput:
 
     Use when the stagnation pressure and temperature are known directly, for
     example from a large plenum where the approach velocity is negligible.
-    The Meter geometry does not affect the sonic-state solve for this input
-    type.
+    The Meter does not affect the sonic-state solve for this input type; it
+    sets the mass flow.
 
     Attributes:
         p0: Stagnation pressure, Pa.
@@ -63,8 +63,9 @@ class StaticInput:
     """Upstream static state at the pressure tap (station 1).
 
     Use when the static pressure and static temperature are measured in the
-    upstream pipe. The approach velocity is solved for, so the Meter's beta
-    and discharge coefficient are used in the sonic-state solve.
+    upstream pipe. The approach velocity is solved for, so the Meter's
+    diameter ratio d / D and discharge coefficient are used in the
+    sonic-state solve.
 
     Attributes:
         p1: Static pressure at station 1, Pa.

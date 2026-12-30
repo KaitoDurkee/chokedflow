@@ -31,8 +31,9 @@ class Status(IntEnum):
         BACKEND_ERROR: The property backend failed internally.
         INVALID_INPUT: An input was not finite or outside its allowed range.
         NO_SATURATION: No two-phase region exists at the given temperature
-            (an ideal gas, or T >= T_c). Informational: it answers a
-            saturation query and is not an error.
+            or pressure (an ideal gas, T >= T_c, or p >= p_c).
+            Informational: it answers a saturation query and is not an
+            error.
 
     """
 
@@ -56,8 +57,9 @@ class CheckLevel(IntEnum):
 
     Attributes:
         NONE: Solve only.
-        BASIC: equation of state's validity limits and for a positive
-            saturation margin.
+        BASIC: Also check each state the solve passes through against the
+            equation of state's validity limits and for a positive
+            saturation margin. The default.
         FULL: Reserved for independent cross-checks, such as recomputing
             C* by maximizing the mass flux along the isentrope. Currently
             the same as BASIC.
@@ -65,5 +67,5 @@ class CheckLevel(IntEnum):
     """
 
     NONE = 0  # solve only (convergence and input guards are always checked)
-    BASIC = 1  # EOS range at the stagnation and throat states
+    BASIC = 1  # EOS range and saturation margin at each solved state
     FULL = 2  # reserved for cross-checks; currently the same as BASIC

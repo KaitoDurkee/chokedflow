@@ -69,6 +69,12 @@ every commit.
   and the toy backends in `tests/toy_backends.py`.
 - Check analytic derivatives against central finite differences.
 - Check iteration counts where quadratic convergence is expected.
+- For real fluids, compare against independent CoolProp-only references
+  (`_brute_force_cstar` and `_brute_force_static` in
+  `tests/test_coolprop.py`) that share no code or method with chokedflow.
+- `benchmarks/bench_static.py` times the static-input solve against the
+  brute-force reference and checks that they agree; it is not part of the
+  test suite.
 
 ## Releasing
 

@@ -15,9 +15,12 @@ flow; k = 0 for stagnation inputs. T_s is a fixed scaling temperature that
 makes F2 dimensionless.
 
 The Jacobian is analytic, built from the Helmholtz groups, and the system is
-solved by damped Newton iteration. The critical flow function follows from
-the throat mass flux, and sonic_response gives the linear response of the
-throat state for sensitivities, without further equation of state calls.
+solved by damped Newton iteration, from an ideal-gas starting estimate
+(initial_guess for stagnation inputs, static_initial_guess for static ones).
+The critical flow function follows from the throat mass flux. For
+sensitivities, reference_response gives how a reference state fixed by
+(p, T) moves, and sonic_response the linear response of the throat state,
+without further equation of state calls.
 """
 
 import math

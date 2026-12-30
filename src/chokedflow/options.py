@@ -25,8 +25,9 @@ class SolverOptions:
         max_step: Largest allowed change per step in each log variable,
             i.e. a factor of exp(max_step) in T or rho.
         checks: Validation level applied beyond the solve itself.
-        sensitivities: If True, also compute the sensitivities
-            d ln C* / d ln p0 and d ln C* / d ln T0.
+        sensitivities: If True, also compute the sensitivity coefficients
+            of ln mdot (and, for stagnation inputs, of ln C*) with respect
+            to the logarithms of the inputs.
 
     """
 

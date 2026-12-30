@@ -28,6 +28,12 @@ uses [Semantic Versioning](https://semver.org/).
 - Sensitivities of ln mdot (`Result.dlnmdot_dln*`) with respect to the
   measured pressure and temperature, Cd, d, and D
 - `states.state_from_hs`: the state from enthalpy and entropy
+- `solvers.sonic.reference_response` and `static_initial_guess`: the
+  response of a state fixed by (p, T), and the ideal-gas area-Mach starting
+  estimate for static inputs
+- `Meter` and `StaticInput` exported from the package
+- `benchmarks/bench_static.py`: accuracy and speed of the static-input solve
+  against an independent CoolProp-only brute force
 - The meter (`d`, `D`, `beta`, `Cd`) is recorded in every `Result`
 
 ### Changed
