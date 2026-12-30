@@ -23,7 +23,7 @@ throat state for sensitivities, without further equation of state calls.
 import math
 from collections.abc import Sequence
 
-from chokedflow._numerics import limit_step, solve_2x2
+from chokedflow._numerics import bisect, limit_step, solve_2x2
 from chokedflow.backends.protocol import NAN, Backend
 from chokedflow.groups import NAN_DERIVED, Derived, derived
 from chokedflow.options import SolverOptions
@@ -296,3 +296,87 @@ def sonic_response(
         return (status, NAN)
     dlngstar: float = (-d_star.Dt_g * du + d_star.Dd_g * dv) / d_star.g
     return (Status.OK, dlngstar)
+
+
+def mach_area_residual(Ma: float, q: float, gamma: float) -> float:
+    """Return the isentropic area-Mach residual, multiplied through by Ma^2.
+
+        f(Ma) = [2 / (gamma + 1) (1 + (gamma - 1) / 2 Ma^2)]
+                    ** ((gamma + 1) / (gamma - 1)) - Ma^2 / q^2
+
+    f = 0 is the ideal-gas relation (A / A*)^2 = 1 / q^2 with A / A* given
+    as a function of Ma; multiplying through by Ma^2 removes the
+    singularity at Ma = 0 without changing the roots. For 0 < q < 1,
+    f(0) > 0 and f(1) = 1 - 1 / q^2 < 0, so [0, 1] brackets the subsonic
+    root.
+
+    Args:
+        Ma: Mach number (dimensionless).
+        q: Effective area ratio A* / A1 = Cd beta^2 (dimensionless),
+            0 < q < 1.
+        gamma: Ratio of specific heats, c_p / c_v; must exceed 1.
+
+    Returns:
+        The residual f(Ma) (dimensionless).
+
+    """
+    A_Astar2: float = 1.0 / (q * q)  # (A/A*)^2 = (1/q)^2
+    gamma_p1: float = gamma + 1.0
+    gamma_m1: float = gamma - 1.0
+    Ma2: float = Ma * Ma  # Ma^2
+    return (2.0 / gamma_p1 * (1.0 + 0.5 * gamma_m1 * Ma2)) ** (
+        gamma_p1 / gamma_m1
+    ) - A_Astar2 * Ma2
+
+
+def static_initial_guess(
+    T1: float, rho1: float, d1: Derived, q: float
+) -> tuple[float, float]:
+    """Ideal-gas estimate of the throat state for static inputs.
+
+    Treats the gas as ideal with gamma = c_p / c_v = W1 / Q1 at station 1,
+    which is at least 1 for a stable state and equals gamma for an ideal
+    gas. The subsonic inlet Mach number Ma1 solves the area-Mach relation
+    with effective area ratio A* / A1 = q, the stagnation state follows
+    from
+
+        T0 / T1     = 1 + (gamma - 1) / 2 Ma1^2
+        rho0 / rho1 = (T0 / T1) ** (1 / (gamma - 1)),
+
+    and initial_guess gives the throat estimate from it. With q = 0, or if
+    the area-Mach solve fails, Ma1 = 0 (the beta = 0 estimate). If gamma is
+    not greater than 1, which cannot occur for a gas, the estimate is the
+    station 1 state itself.
+
+    For an ideal gas the estimate is exact, up to the bisection tolerance.
+
+    Args:
+        T1: Temperature at station 1, K.
+        rho1: Molar density at station 1, mol/m^3.
+        d1: Derived quantities at station 1.
+        q: Effective area ratio Cd beta^2; 0 <= q < 1.
+
+    Returns:
+        (ln T*, ln rho*), with T* in K and rho* in mol/m^3.
+
+    """
+    gamma: float = d1.W / d1.Q  # c_p / c_v >= 1 for a stable state
+    if gamma > 1.0:
+        # Ideal-gas estimate: subsonic Ma1 from the area-Mach relation
+        Ma1: float = 0.0  # beta = 0 estimate, if the ideal-gas one fails
+        if q > 0.0:
+            status, Ma1_est = bisect(
+                lambda Ma: mach_area_residual(Ma, q, gamma), 0.0, 1.0
+            )
+            if status == Status.OK:
+                Ma1 = Ma1_est
+        gamma_m1: float = gamma - 1.0
+        T0_T1_est: float = 1.0 + 0.5 * gamma_m1 * Ma1 * Ma1
+        T0_est: float = T1 * T0_T1_est
+        rho0_est: float = rho1 * T0_T1_est ** (1.0 / gamma_m1)
+        x0: tuple[float, float] = initial_guess(T0_est, rho0_est, gamma)
+    else:
+        # No ideal-gas estimate (c_p = c_v cannot occur for a gas):
+        # start from the station 1 state
+        x0 = (math.log(T1), math.log(rho1))
+    return x0
