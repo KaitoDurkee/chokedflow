@@ -359,10 +359,7 @@ def _make_backend(kind):
         pytest.importorskip('CoolProp')
         from chokedflow.backends.coolprop import CoolPropBackend
 
-        try:
-            return CoolPropBackend('methane')
-        except NotImplementedError:
-            pytest.skip('CoolPropBackend not implemented yet')
+        return CoolPropBackend('methane')
     raise ValueError(kind)
 
 
