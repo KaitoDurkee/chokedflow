@@ -380,3 +380,39 @@ def static_initial_guess(
         # start from the station 1 state
         x0 = (math.log(T1), math.log(rho1))
     return x0
+
+
+def reference_response(
+    d_ref: Derived, T_ref: float, dlnp: float, dlnT: float
+) -> tuple[float, float, float]:
+    """Return how a reference state fixed by (p, T) moves when p and T do.
+
+    For relative changes dlnp = d ln p and dlnT = d ln T,
+
+        d ln rho = (Z dlnp - B dlnT) / Q
+        dsigma   = C dlnT - B d ln rho
+        d(h/R)   = T [(H - D_tau H) dlnT + D_delta H d ln rho]
+
+    from p = rho R T Z and the definitions of Q, B, C, and H, computed in
+    that order, since dsigma and d(h/R) depend on d ln rho. The result
+    puts dsigma and d(h/R) first, the reference-state changes that
+    sonic_response takes, and d ln rho last, which static inputs also need
+    through k = (q / rho1)^2.
+
+    Args:
+        d_ref: Derived quantities at the reference state.
+        T_ref: Temperature of the reference state, K.
+        dlnp: Relative change in pressure, d ln p.
+        dlnT: Relative change in temperature, d ln T.
+
+    Returns:
+        A tuple (dsigma, dh_R, dlnrho): the change in s/R
+        (dimensionless), in h/R (K), and in ln rho (dimensionless).
+
+    """
+    dlnrho: float = (d_ref.Z * dlnp - d_ref.B * dlnT) / d_ref.Q
+    dsigma: float = d_ref.C * dlnT - d_ref.B * dlnrho
+    dh_R: float = T_ref * (
+        (d_ref.H - d_ref.Dt_H) * dlnT + d_ref.Dd_H * dlnrho
+    )  # K
+    return (dsigma, dh_R, dlnrho)

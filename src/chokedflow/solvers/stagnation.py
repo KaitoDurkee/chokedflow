@@ -19,6 +19,7 @@ from chokedflow.solvers.sonic import (
     critical_flow_function,
     initial_guess,
     jacobian,
+    reference_response,
     solve_sonic,
     sonic_response,
 )
@@ -69,9 +70,9 @@ def sensitivities(
 
     """
     # solve for partial derivative of ln C* with respect to ln p0, at fixed T0
-    dlnrho0: float = d0.Z / d0.Q
-    dsigma0: float = -d0.B * dlnrho0
-    dh0_R: float = T0 * d0.Dd_H * dlnrho0
+    dsigma0: float
+    dh0_R: float
+    dsigma0, dh0_R, _ = reference_response(d0, T0, 1.0, 0.0)
     dlngstar: float
     status, dlngstar = sonic_response(J, d_star, T_s, dsigma0, dh0_R)
     if status != Status.OK:
@@ -79,9 +80,7 @@ def sensitivities(
     dlnCstar_dlnp0: float = 0.5 * dlngstar - 1.0
 
     # solve for partial derivative of ln C* with respect to ln T0, at fixed p0
-    dlnrho0 = -d0.B / d0.Q
-    dsigma0 = d0.C - d0.B * dlnrho0
-    dh0_R = T0 * (d0.H - d0.Dt_H + d0.Dd_H * dlnrho0)
+    dsigma0, dh0_R, _ = reference_response(d0, T0, 0.0, 1.0)
     status, dlngstar = sonic_response(J, d_star, T_s, dsigma0, dh0_R)
     if status != Status.OK:
         return (NAN, NAN)
