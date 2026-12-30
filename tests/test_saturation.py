@@ -7,7 +7,7 @@ Contract tested here:
   OUT_OF_RANGE below the triple-point pressure; INVALID_INPUT for a bad p;
   BACKEND_ERROR if the property library fails. FluidConstants carries
   T_triple (NaN if the backend has none).
-- validation.saturation_margin(backend, z, p, T) returns (status, margin):
+- validation.saturation_margin(backend, p, T, z) returns (status, margin):
   - with a dew line: margin = T - T_sat(p) in K, OK if margin > 0 and
     TWO_PHASE otherwise (the threshold is fixed at zero);
   - supercritical or ideal gas: OK, margin NaN;
@@ -15,7 +15,7 @@ Contract tested here:
     T > T_triple (the sublimation temperature there is always below
     T_triple), TWO_PHASE otherwise, margin NaN;
   - backend failures passed through, margin NaN.
-- validation.check_state(backend, z, p, T, where, p_label, T_label)
+- validation.check_state(backend, p, T, z, where, p_label, T_label)
   returns (status, margin, note): it always runs the EOS range check and
   then the saturation check; the first failure sets the status (range
   first), every failure adds a note (joined with '; '), and the note is
@@ -69,7 +69,7 @@ def _throat_margin(p0, T0):
 
 
 def test_margin_superheated():
-    status, m = saturation_margin(_toy(), PURE, 1.0e6, 300.0)
+    status, m = saturation_margin(_toy(), 1.0e6, 300.0, PURE)
     assert status == Status.OK
     assert m == pytest.approx(
         300.0 - SaturatingBackend.T_sat(1.0e6), abs=ABS_K
@@ -78,7 +78,7 @@ def test_margin_superheated():
 
 
 def test_margin_inside_dome():
-    status, m = saturation_margin(_toy(), PURE, 1.0e6, 180.0)
+    status, m = saturation_margin(_toy(), 1.0e6, 180.0, PURE)
     assert status == Status.TWO_PHASE
     assert m == pytest.approx(
         180.0 - SaturatingBackend.T_sat(1.0e6), abs=ABS_K
@@ -89,34 +89,34 @@ def test_margin_inside_dome():
 def test_margin_exactly_zero_is_two_phase():
     """The threshold is strict: a state on the dew line fails."""
     T = SaturatingBackend.T_sat(1.0e6)
-    status, m = saturation_margin(_toy(), PURE, 1.0e6, T)
+    status, m = saturation_margin(_toy(), 1.0e6, T, PURE)
     assert status == Status.TWO_PHASE
     assert m == 0.0
 
 
 def test_margin_at_triple_point_pressure_uses_dew_line():
-    status, m = saturation_margin(_toy(), PURE, 1.0e4, 150.0)
+    status, m = saturation_margin(_toy(), 1.0e4, 150.0, PURE)
     assert status == Status.OK
     assert m == pytest.approx(50.0, abs=ABS_K)
 
 
 @pytest.mark.parametrize('p', [1.0e7, 5.0e7])
 def test_margin_supercritical(p):
-    status, m = saturation_margin(_toy(), PURE, p, 50.0)
+    status, m = saturation_margin(_toy(), p, 50.0, PURE)
     assert status == Status.OK
     assert math.isnan(m)
 
 
 def test_margin_ideal_gas_has_no_saturation():
     be = IdealGasBackend('nitrogen', M=0.028, gamma=1.4)
-    status, m = saturation_margin(be, PURE, 1.0e6, 10.0)
+    status, m = saturation_margin(be, 1.0e6, 10.0, PURE)
     assert status == Status.OK
     assert math.isnan(m)
 
 
 def test_margin_below_triple_pressure_warm():
     """T > T_triple: certainly above the sublimation line."""
-    status, m = saturation_margin(_toy(), PURE, 5.0e3, 100.5)
+    status, m = saturation_margin(_toy(), 5.0e3, 100.5, PURE)
     assert status == Status.OK
     assert math.isnan(m)
 
@@ -124,19 +124,19 @@ def test_margin_below_triple_pressure_warm():
 @pytest.mark.parametrize('T', [100.0, 99.5, 50.0])
 def test_margin_below_triple_pressure_cold(T):
     """T <= T_triple: possibly solid; flagged conservatively."""
-    status, m = saturation_margin(_toy(), PURE, 5.0e3, T)
+    status, m = saturation_margin(_toy(), 5.0e3, T, PURE)
     assert status == Status.TWO_PHASE
     assert math.isnan(m)
 
 
 def test_margin_backend_failure_passes_through():
-    status, m = saturation_margin(_toy(fail=True), PURE, 1.0e6, 300.0)
+    status, m = saturation_margin(_toy(fail=True), 1.0e6, 300.0, PURE)
     assert status == Status.BACKEND_ERROR
     assert math.isnan(m)
 
 
 def test_margin_invalid_pressure_passes_through():
-    status, m = saturation_margin(_toy(), PURE, -1.0, 300.0)
+    status, m = saturation_margin(_toy(), -1.0, 300.0, PURE)
     assert status == Status.INVALID_INPUT
     assert math.isnan(m)
 
@@ -147,7 +147,7 @@ def test_margin_invalid_pressure_passes_through():
 
 
 def _check(be, p, T):
-    return check_state(be, PURE, p, T, 'station 1', 'p1', 'T1')
+    return check_state(be, p, T, PURE, 'station 1', 'p1', 'T1')
 
 
 def test_check_state_both_pass():
@@ -225,7 +225,7 @@ def test_ideal_backend_saturation_temperature():
 
 def test_run_stagnation_below_dew_stops():
     """T_sat(1 MPa) = 192.1 K; a 190 K supply is not a gas."""
-    res = run(_toy(), PURE, StagnationInput(1.0e6, 190.0), OPTS)
+    res = run(_toy(), StagnationInput(1.0e6, 190.0), PURE, OPTS)
     assert res.status == Status.TWO_PHASE
     assert res.iterations == 0
     assert math.isnan(res.T_star) and math.isnan(res.C_star)
@@ -234,20 +234,20 @@ def test_run_stagnation_below_dew_stops():
 
 def test_run_stagnation_on_dew_line_stops():
     T0 = SaturatingBackend.T_sat(1.0e6)
-    res = run(_toy(), PURE, StagnationInput(1.0e6, T0), OPTS)
+    res = run(_toy(), StagnationInput(1.0e6, T0), PURE, OPTS)
     assert res.status == Status.TWO_PHASE
     assert res.iterations == 0
 
 
 def test_run_stagnation_range_checked_first():
     """Out of range and below the dew line: the range status wins."""
-    res = run(_toy(T_min=195.0), PURE, StagnationInput(1.0e6, 190.0), OPTS)
+    res = run(_toy(T_min=195.0), StagnationInput(1.0e6, 190.0), PURE, OPTS)
     assert res.status == Status.OUT_OF_RANGE
 
 
 def test_run_stagnation_range_failure_records_margin():
     """Both checks run at the stagnation state; both failures are noted."""
-    res = run(_toy(T_min=195.0), PURE, StagnationInput(1.0e6, 190.0), OPTS)
+    res = run(_toy(T_min=195.0), StagnationInput(1.0e6, 190.0), PURE, OPTS)
     assert res.status == Status.OUT_OF_RANGE
     assert res.sat_margin_K == pytest.approx(
         190.0 - SaturatingBackend.T_sat(1.0e6), abs=ABS_K
@@ -257,7 +257,7 @@ def test_run_stagnation_range_failure_records_margin():
 
 
 def test_run_stagnation_backend_failure():
-    res = run(_toy(fail=True), PURE, StagnationInput(1.0e6, 300.0), OPTS)
+    res = run(_toy(fail=True), StagnationInput(1.0e6, 300.0), PURE, OPTS)
     assert res.status == Status.BACKEND_ERROR
     assert math.isnan(res.C_star)
     assert res.message.strip() != ''
@@ -270,7 +270,7 @@ def test_run_stagnation_backend_failure():
 
 @pytest.mark.parametrize('opts', [OPTS, OPTS_FULL], ids=['BASIC', 'FULL'])
 def test_run_throat_superheated(opts):
-    res = run(_toy(), PURE, StagnationInput(1.0e6, 300.0), opts)
+    res = run(_toy(), StagnationInput(1.0e6, 300.0), PURE, opts)
     assert res.status == Status.OK
     assert res.sat_margin_K == pytest.approx(
         _throat_margin(1.0e6, 300.0), abs=ABS_K
@@ -280,7 +280,7 @@ def test_run_throat_superheated(opts):
 
 def test_run_throat_condenses_keeps_values():
     """T* = 175 K is below T_sat(p*) = 179.3 K."""
-    res = run(_toy(), PURE, StagnationInput(1.0e6, 210.0), OPTS)
+    res = run(_toy(), StagnationInput(1.0e6, 210.0), PURE, OPTS)
     assert res.status == Status.TWO_PHASE
     assert not res.ok
     assert res.T_star == pytest.approx(175.0, rel=1e-13)
@@ -293,14 +293,14 @@ def test_run_throat_condenses_keeps_values():
 
 
 def test_run_throat_supercritical():
-    res = run(_toy(), PURE, StagnationInput(3.0e7, 400.0), OPTS)
+    res = run(_toy(), StagnationInput(3.0e7, 400.0), PURE, OPTS)
     assert res.status == Status.OK
     assert math.isnan(res.sat_margin_K)
 
 
 def test_run_throat_below_triple_warm_passes():
     """p* = 7.9 kPa < p_triple; T* = 250 K > T_triple = 100 K."""
-    res = run(_toy(), PURE, StagnationInput(1.5e4, 300.0), OPTS)
+    res = run(_toy(), StagnationInput(1.5e4, 300.0), PURE, OPTS)
     assert res.status == Status.OK
     assert math.isnan(res.sat_margin_K)
     assert res.message == ''
@@ -308,7 +308,7 @@ def test_run_throat_below_triple_warm_passes():
 
 def test_run_throat_below_triple_cold_flagged():
     """p* = 7.9 kPa < p_triple; T* = 95.8 K <= T_triple = 100 K."""
-    res = run(_toy(), PURE, StagnationInput(1.5e4, 115.0), OPTS)
+    res = run(_toy(), StagnationInput(1.5e4, 115.0), PURE, OPTS)
     assert res.status == Status.TWO_PHASE
     assert math.isnan(res.sat_margin_K)
     assert math.isfinite(res.C_star)
@@ -317,7 +317,7 @@ def test_run_throat_below_triple_cold_flagged():
 
 def test_run_throat_range_checked_first():
     """T* = 175 K is below T_min = 180 K and below the dew line."""
-    res = run(_toy(T_min=180.0), PURE, StagnationInput(1.0e6, 210.0), OPTS)
+    res = run(_toy(T_min=180.0), StagnationInput(1.0e6, 210.0), PURE, OPTS)
     assert res.status == Status.OUT_OF_RANGE
     assert res.sat_margin_K == pytest.approx(
         _throat_margin(1.0e6, 210.0), abs=ABS_K
@@ -326,14 +326,14 @@ def test_run_throat_range_checked_first():
 
 
 def test_run_unchecked_leaves_margin_nan():
-    res = run(_toy(), PURE, StagnationInput(1.0e6, 210.0), OPTS_NONE)
+    res = run(_toy(), StagnationInput(1.0e6, 210.0), PURE, OPTS_NONE)
     assert res.status == Status.OK
     assert math.isnan(res.sat_margin_K)
 
 
 def test_run_throat_two_phase_still_computes_sensitivities():
     opts = dataclasses.replace(OPTS, sensitivities=True)
-    res = run(_toy(), PURE, StagnationInput(1.0e6, 210.0), opts)
+    res = run(_toy(), StagnationInput(1.0e6, 210.0), PURE, opts)
     assert res.status == Status.TWO_PHASE
     assert abs(res.dlnCstar_dlnp0) < 1e-12  # exactly ideal
     assert abs(res.dlnCstar_dlnT0) < 1e-12
@@ -387,7 +387,7 @@ CASES = [
 )
 def test_coolprop_throat_margin(fid, cp_name, p0, T0, status, kind):
     CP, CoolPropBackend = _coolprop()
-    res = run(CoolPropBackend(fid), PURE, StagnationInput(p0, T0), OPTS)
+    res = run(CoolPropBackend(fid), StagnationInput(p0, T0), PURE, OPTS)
     assert res.status == status
     if kind == 'dew':
         expected = res.T_star - _dew_T(CP, cp_name, res.p_star)
@@ -402,8 +402,8 @@ def test_coolprop_stagnation_below_dew_stops():
     _, CoolPropBackend = _coolprop()
     res = run(
         CoolPropBackend('carbon_dioxide'),
-        PURE,
         StagnationInput(3.0e6, 265.0),
+        PURE,
         OPTS,
     )
     assert res.status == Status.TWO_PHASE

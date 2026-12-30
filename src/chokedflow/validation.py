@@ -37,7 +37,7 @@ def check_eos_range(c: FluidConstants, p: float, T: float) -> Status:
 
 
 def saturation_margin(
-    backend: Backend, z: Sequence[float], p: float, T: float
+    backend: Backend, p: float, T: float, z: Sequence[float]
 ) -> tuple[Status, float]:
     """Return the temperature margin of a state above saturation.
 
@@ -49,9 +49,9 @@ def saturation_margin(
 
     Args:
         backend: Property backend.
-        z: Mole fractions; (1.0,) for a pure fluid.
         p: Pressure, Pa.
         T: Temperature, K.
+        z: Mole fractions; (1.0,) for a pure fluid.
 
     Returns:
         A tuple (status, margin) with margin in K. Status is OK for a
@@ -87,9 +87,9 @@ def saturation_margin(
 
 def check_state(
     backend: Backend,
-    z: Sequence[float],
     p: float,
     T: float,
+    z: Sequence[float],
     where: str,
     p_label: str,
     T_label: str,
@@ -102,9 +102,9 @@ def check_state(
 
     Args:
         backend: Property backend.
-        z: Mole fractions; (1.0,) for a pure fluid.
         p: Pressure, Pa.
         T: Temperature, K.
+        z: Mole fractions; (1.0,) for a pure fluid.
         where: Name of the state used in the notes, e.g. 'stagnation'
             or 'throat'.
         p_label: Label for p in the notes, e.g. 'p0' or 'p*'.
@@ -134,7 +134,7 @@ def check_state(
         )
     saturation_status: Status
     margin: float  # K
-    saturation_status, margin = saturation_margin(backend, z, p, T)
+    saturation_status, margin = saturation_margin(backend, p, T, z)
     if saturation_status != Status.OK:
         if status == Status.OK:  # range check takes precedence
             status = saturation_status
@@ -164,11 +164,11 @@ def check_state(
 
 def crosscheck_max_flux(
     backend: Backend,
-    z: Sequence[float],
     p0: float,
     T0: float,
-    sigma0: float,
     h0_R: float,
+    sigma0: float,
+    z: Sequence[float],
     C_star: float,
 ) -> tuple[Status, float]:
     """Recompute C* independently and compare it with the solver's value.
@@ -183,11 +183,11 @@ def crosscheck_max_flux(
 
     Args:
         backend: Property backend.
-        z: Mole fractions; (1.0,) for a pure fluid.
         p0: Stagnation pressure, Pa.
         T0: Stagnation temperature, K.
-        sigma0: Stagnation entropy, s0/R (dimensionless).
         h0_R: Stagnation enthalpy divided by R, K.
+        sigma0: Stagnation entropy, s0/R (dimensionless).
+        z: Mole fractions; (1.0,) for a pure fluid.
         C_star: Critical flow function from the solver.
 
     Returns:

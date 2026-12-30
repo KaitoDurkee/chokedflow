@@ -63,8 +63,8 @@ def initial_guess(T0: float, rho0: float, W0: float) -> tuple[float, float]:
 def residuals(
     d: Derived,
     T: float,
-    sigma_ref: float,
     h_ref_R: float,
+    sigma_ref: float,
     T_s: float,
     *,
     k: float = 0.0,
@@ -84,8 +84,8 @@ def residuals(
     Args:
         d: Derived quantities at the candidate state.
         T: Temperature of the candidate state, K.
-        sigma_ref: Entropy of the reference state, s/R (dimensionless).
         h_ref_R: Enthalpy of the reference state divided by R, K.
+        sigma_ref: Entropy of the reference state, s/R (dimensionless).
         T_s: Scaling temperature, K.
         k: Approach kinetic-energy coefficient (Cd beta^2 / rho1)^2, in
             m^6/mol^2, with rho1 the upstream molar density; 0 for
@@ -140,9 +140,9 @@ def jacobian(
 
 def solve_sonic(
     backend: Backend,
-    z: Sequence[float],
-    sigma_ref: float,
     h_ref_R: float,
+    sigma_ref: float,
+    z: Sequence[float],
     T_s: float,
     x0: tuple[float, float],
     opts: SolverOptions,
@@ -164,9 +164,9 @@ def solve_sonic(
 
     Args:
         backend: Property backend.
-        z: Mole fractions, passed through to the backend.
-        sigma_ref: Entropy of the reference state, s/R (dimensionless).
         h_ref_R: Enthalpy of the reference state divided by R, K.
+        sigma_ref: Entropy of the reference state, s/R (dimensionless).
+        z: Mole fractions, passed through to the backend.
         T_s: Scaling temperature for F2, K (T0 for stagnation inputs, T1
             for static inputs).
         x0: Starting point (ln T, ln rho), e.g. from initial_guess or a
@@ -199,7 +199,7 @@ def solve_sonic(
         if status != Status.OK:
             return (status, (NAN, NAN), NAN_DERIVED, ii, NAN)
         d: Derived = derived(Lr, L0, T, rho)
-        F1, F2 = residuals(d, T, sigma_ref, h_ref_R, T_s, k=k)
+        F1, F2 = residuals(d, T, h_ref_R, sigma_ref, T_s, k=k)
         aF1: float = abs(F1)
         aF2: float = abs(F2)
         # Catch NaNs, if one appears
@@ -221,7 +221,7 @@ def solve_sonic(
 
 
 def critical_flow_function(
-    R: float, g_star: float, T0: float, p0: float
+    R: float, p0: float, T0: float, g_star: float
 ) -> float:
     """Critical flow function C* from the throat state.
 
@@ -236,9 +236,9 @@ def critical_flow_function(
 
     Args:
         R: Gas constant of the backend's equation of state, J/(mol-K).
-        g_star: Mass-flux group at the throat; g* > 0 assumed.
-        T0: Stagnation temperature, K.
         p0: Stagnation pressure, Pa.
+        T0: Stagnation temperature, K.
+        g_star: Mass-flux group at the throat; g* > 0 assumed.
 
     Returns:
         C*, dimensionless.
@@ -251,8 +251,8 @@ def sonic_response(
     J: tuple[float, float, float, float],
     d_star: Derived,
     T_s: float,
-    dsigma: float,
     dh_R: float,
+    dsigma: float,
     *,
     k: float = 0.0,
     dlnk: float = 0.0,
@@ -260,14 +260,14 @@ def sonic_response(
     """Return d ln g* for a change in the reference state or in k.
 
     Linear response of the converged sonic state, from the implicit
-    function theorem. With x = (ln T*, ln rho*) and parameters sigma_ref,
-    h_ref/R, and ln k, the residuals F(x) = 0 give
+    function theorem. With x = (ln T*, ln rho*) and parameters h_ref/R,
+    sigma_ref, and ln k, the residuals F(x) = 0 give
 
         J dx = (dsigma, (dh_R + k g* dlnk / 2) / T_s)
         d ln g* = (-D_tau g* d ln T* + D_delta g* d ln rho*) / g*
 
     J is the Jacobian at the converged state, so no further equation of
-    state calls are needed. The response is linear in (dsigma, dh_R,
+    state calls are needed. The response is linear in (dh_R, dsigma,
     dlnk): a unit change in one of them, with the others zero, gives the
     partial derivative of ln g* with respect to that parameter.
 
@@ -276,8 +276,8 @@ def sonic_response(
             with the same T_s and k as the solve.
         d_star: Derived quantities at the converged sonic state.
         T_s: Scaling temperature used in the solve, K.
-        dsigma: Change in the reference entropy, s/R (dimensionless).
         dh_R: Change in the reference enthalpy divided by R, K.
+        dsigma: Change in the reference entropy, s/R (dimensionless).
         k: Approach kinetic-energy coefficient used in the solve, in
             m^6/mol^2; 0 for stagnation inputs. Keyword-only.
         dlnk: Change in ln k (dimensionless); has no effect when k is 0.
@@ -393,13 +393,13 @@ def reference_response(
     For relative changes dlnp = d ln p and dlnT = d ln T,
 
         d ln rho = (Z dlnp - B dlnT) / Q
-        dsigma   = C dlnT - B d ln rho
         d(h/R)   = T [(H - D_tau H) dlnT + D_delta H d ln rho]
+        dsigma   = C dlnT - B d ln rho
 
     from p = rho R T Z and the definitions of Q, B, C, and H, computed in
-    that order, since dsigma and d(h/R) depend on d ln rho. The result
-    puts dsigma and d(h/R) first, the reference-state changes that
-    sonic_response takes, and d ln rho last, which static inputs also need
+    that order, since d(h/R) and dsigma depend on d ln rho. The result is
+    returned in the same order. d(h/R) and dsigma are the reference-state
+    changes that sonic_response takes; static inputs also need d ln rho,
     through k = (q / rho1)^2.
 
     Args:
@@ -409,13 +409,13 @@ def reference_response(
         dlnT: Relative change in temperature, d ln T.
 
     Returns:
-        A tuple (dsigma, dh_R, dlnrho): the change in s/R
-        (dimensionless), in h/R (K), and in ln rho (dimensionless).
+        A tuple (dlnrho, dh_R, dsigma): the change in ln rho
+        (dimensionless), in h/R (K), and in s/R (dimensionless).
 
     """
     dlnrho: float = (d_ref.Z * dlnp - d_ref.B * dlnT) / d_ref.Q
-    dsigma: float = d_ref.C * dlnT - d_ref.B * dlnrho
     dh_R: float = T_ref * (
         (d_ref.H - d_ref.Dt_H) * dlnT + d_ref.Dd_H * dlnrho
     )  # K
-    return (dsigma, dh_R, dlnrho)
+    dsigma: float = d_ref.C * dlnT - d_ref.B * dlnrho
+    return (dlnrho, dh_R, dsigma)

@@ -81,7 +81,7 @@ def _ideal_static_case(gamma, q):
     """Station 1 at (P0, T0) and the exact throat state for ratio q."""
     be = _ideal(gamma)
     rho1 = P0 / (R * T0)
-    sigma1, h1_R, W1 = _stagnation(be, P0, T0, rho1)
+    h1_R, sigma1, W1 = _stagnation(be, P0, T0, rho1)
     mach1 = _subsonic_mach(gamma, q)
     T0_exact = T0 * (1.0 + 0.5 * (gamma - 1.0) * mach1**2)
     rho0_exact = rho1 * (T0_exact / T0) ** (1.0 / (gamma - 1.0))
@@ -94,37 +94,37 @@ def _ideal_static_case(gamma, q):
         'T_star': T_star,
         'rho_star': rho_star,
     }
-    return be, rho1, sigma1, h1_R, W1, k, exact
+    return be, rho1, h1_R, sigma1, W1, k, exact
 
 
 @pytest.mark.parametrize('q', QS)
 @pytest.mark.parametrize('gamma', GAMMAS)
 def test_residuals_zero_at_ideal_static_state(gamma, q):
-    be, _, sigma1, h1_R, _, k, exact = _ideal_static_case(gamma, q)
+    be, _, h1_R, sigma1, _, k, exact = _ideal_static_case(gamma, q)
     x = (math.log(exact['T_star']), math.log(exact['rho_star']))
     d, T = _derived_at(be, x)
-    F1, F2 = residuals(d, T, sigma1, h1_R, T0, k=k)
+    F1, F2 = residuals(d, T, h1_R, sigma1, T0, k=k)
     assert abs(F1) < 1e-12
     assert abs(F2) < 1e-12
 
 
 def test_residuals_and_jacobian_default_k_is_zero():
-    be, rho0, sigma0, h0_R, W0 = _virial_setup(5.0e-5, 20.0e6)
+    be, rho0, h0_R, sigma0, W0 = _virial_setup(5.0e-5, 20.0e6)
     lnT, lnrho = initial_guess(T0, rho0, W0)
     d, T = _derived_at(be, (lnT + 0.05, lnrho - 0.1))
-    assert residuals(d, T, sigma0, h0_R, T0) == residuals(
-        d, T, sigma0, h0_R, T0, k=0.0
+    assert residuals(d, T, h0_R, sigma0, T0) == residuals(
+        d, T, h0_R, sigma0, T0, k=0.0
     )
     assert jacobian(d, T, T0) == jacobian(d, T, T0, k=0.0)
 
 
 def test_residuals_k_term_is_half_k_g():
     """F2 changes by exactly -(k / 2) g / T_s when k is switched on."""
-    be, rho0, sigma0, h0_R, W0 = _virial_setup(-1.0e-4, 3.0e6)
+    be, rho0, h0_R, sigma0, W0 = _virial_setup(-1.0e-4, 3.0e6)
     d, T = _derived_at(be, initial_guess(T0, rho0, W0))
     k = (0.3 / rho0) ** 2
-    F1a, F2a = residuals(d, T, sigma0, h0_R, T0)
-    F1b, F2b = residuals(d, T, sigma0, h0_R, T0, k=k)
+    F1a, F2a = residuals(d, T, h0_R, sigma0, T0)
+    F1b, F2b = residuals(d, T, h0_R, sigma0, T0, k=k)
     assert F1b == F1a
     assert F2b - F2a == pytest.approx(-0.5 * k * d.g / T0, rel=1e-12)
 
@@ -132,34 +132,34 @@ def test_residuals_k_term_is_half_k_g():
 @pytest.mark.parametrize('q', QS)
 @pytest.mark.parametrize('gamma', GAMMAS)
 def test_jacobian_vs_fd_ideal_with_k(gamma, q):
-    be, rho1, sigma1, h1_R, W1, k, _ = _ideal_static_case(gamma, q)
+    be, rho1, h1_R, sigma1, W1, k, _ = _ideal_static_case(gamma, q)
     lnT, lnrho = initial_guess(T0, rho1, W1)
-    _jacobian_fd_check(be, sigma1, h1_R, (lnT + 0.05, lnrho - 0.1), k=k)
+    _jacobian_fd_check(be, h1_R, sigma1, (lnT + 0.05, lnrho - 0.1), k=k)
 
 
 @pytest.mark.parametrize('q', QS)
 @pytest.mark.parametrize('B, p0, n_max', VIRIAL_CASES)
 def test_jacobian_vs_fd_virial_with_k(B, p0, n_max, q):
-    be, rho1, sigma1, h1_R, W1 = _virial_setup(B, p0)
+    be, rho1, h1_R, sigma1, W1 = _virial_setup(B, p0)
     k = (q / rho1) ** 2
     lnT, lnrho = initial_guess(T0, rho1, W1)
-    _jacobian_fd_check(be, sigma1, h1_R, (lnT + 0.05, lnrho - 0.1), k=k)
+    _jacobian_fd_check(be, h1_R, sigma1, (lnT + 0.05, lnrho - 0.1), k=k)
 
 
 @pytest.mark.parametrize('q', QS)
 @pytest.mark.parametrize('gamma', GAMMAS)
 def test_solve_sonic_ideal_with_approach_velocity(gamma, q):
     """Area-Mach closed form, starting from the k = 0 estimate."""
-    be, rho1, sigma1, h1_R, W1, k, exact = _ideal_static_case(gamma, q)
+    be, rho1, h1_R, sigma1, W1, k, exact = _ideal_static_case(gamma, q)
     status, x, d, n, Fnorm = solve_sonic(
-        be, PURE, sigma1, h1_R, T0, initial_guess(T0, rho1, W1), OPTS, k=k
+        be, h1_R, sigma1, PURE, T0, initial_guess(T0, rho1, W1), OPTS, k=k
     )
     assert status == Status.OK
     assert Fnorm < OPTS.tol_F
     assert math.exp(x[0]) == pytest.approx(exact['T_star'], rel=1e-12)
     assert math.exp(x[1]) == pytest.approx(exact['rho_star'], rel=1e-12)
     # C* at the exact stagnation state is the ideal value, whatever q is
-    c_star = critical_flow_function(R, d.g, exact['T0'], exact['p0'])
+    c_star = critical_flow_function(R, exact['p0'], exact['T0'], d.g)
     assert c_star == pytest.approx(_ideal_cstar(gamma), rel=1e-12)
 
 
@@ -167,12 +167,12 @@ def test_solve_sonic_ideal_with_approach_velocity(gamma, q):
 @pytest.mark.parametrize('B, p0, n_max', VIRIAL_CASES)
 def test_solve_sonic_virial_with_k_converges_quadratically(B, p0, n_max, q):
     """Exact k terms in the Jacobian: few steps from the k = 0 guess."""
-    be, rho1, sigma1, h1_R, W1 = _virial_setup(B, p0)
+    be, rho1, h1_R, sigma1, W1 = _virial_setup(B, p0)
     status, _, _, n, _ = solve_sonic(
         be,
-        PURE,
-        sigma1,
         h1_R,
+        sigma1,
+        PURE,
         T0,
         initial_guess(T0, rho1, W1),
         OPTS,
@@ -185,15 +185,15 @@ def test_solve_sonic_virial_with_k_converges_quadratically(B, p0, n_max, q):
 @pytest.mark.parametrize('q', QS)
 @pytest.mark.parametrize('gamma', GAMMAS)
 def test_solve_sonic_ideal_with_k_converges_quadratically(gamma, q):
-    be, rho1, sigma1, h1_R, W1, k, _ = _ideal_static_case(gamma, q)
+    be, rho1, h1_R, sigma1, W1, k, _ = _ideal_static_case(gamma, q)
     status, _, _, n, _ = solve_sonic(
-        be, PURE, sigma1, h1_R, T0, initial_guess(T0, rho1, W1), OPTS, k=k
+        be, h1_R, sigma1, PURE, T0, initial_guess(T0, rho1, W1), OPTS, k=k
     )
     assert status == Status.OK
     assert n <= 3
 
 
-def _stagnation_from_h(backend, sigma1, h0_R, rho1, T1):
+def _stagnation_from_h(backend, T1, rho1, h0_R, sigma1):
     """(T0, rho0) on the isentrope sigma1 with T H = h0_R, by bisection."""
 
     def excess(T):
@@ -217,23 +217,23 @@ def _stagnation_from_h(backend, sigma1, h0_R, rho1, T1):
 @pytest.mark.parametrize('B, p0, n_max', VIRIAL_CASES)
 def test_solve_sonic_virial_with_k_matches_stagnation_solve(B, p0, n_max, q):
     """With k > 0 the throat is the stagnation throat of h0 = h1 + KE."""
-    be, rho1, sigma1, h1_R, W1 = _virial_setup(B, p0)
+    be, rho1, h1_R, sigma1, W1 = _virial_setup(B, p0)
     k = (q / rho1) ** 2
     status, x, d, _, _ = solve_sonic(
-        be, PURE, sigma1, h1_R, T0, initial_guess(T0, rho1, W1), OPTS, k=k
+        be, h1_R, sigma1, PURE, T0, initial_guess(T0, rho1, W1), OPTS, k=k
     )
     assert status == Status.OK
     h0_R = h1_R + 0.5 * k * d.g  # approach kinetic energy, actual flow
-    T0_k, rho0_k = _stagnation_from_h(be, sigma1, h0_R, rho1, T0)
+    T0_k, rho0_k = _stagnation_from_h(be, T0, rho1, h0_R, sigma1)
     assert T0_k > T0
     d0_k, _ = _derived_at(be, (math.log(T0_k), math.log(rho0_k)))
     p0_k = rho0_k * R * T0_k * d0_k.Z
     _, _, W0_k = _stagnation(be, p0_k, T0_k, rho0_k)
     status, x_ref, d_ref, _, _ = solve_sonic(
         be,
-        PURE,
-        sigma1,
         h0_R,
+        sigma1,
+        PURE,
         T0_k,
         initial_guess(T0_k, rho0_k, W0_k),
         OPTS,
@@ -241,8 +241,8 @@ def test_solve_sonic_virial_with_k_matches_stagnation_solve(B, p0, n_max, q):
     assert status == Status.OK
     assert x[0] == pytest.approx(x_ref[0], abs=1e-11)
     assert x[1] == pytest.approx(x_ref[1], abs=1e-11)
-    c_star = critical_flow_function(R, d.g, T0_k, p0_k)
-    c_brute = _brute_force_cstar(be, p0_k, T0_k, sigma1, h0_R, rho0_k)
+    c_star = critical_flow_function(R, p0_k, T0_k, d.g)
+    c_brute = _brute_force_cstar(be, p0_k, T0_k, rho0_k, h0_R, sigma1)
     assert c_star == pytest.approx(c_brute, rel=REL_BRUTE)
 
 
@@ -254,9 +254,9 @@ TIGHT = dataclasses.replace(OPTS, tol_F=1e-14, max_iter=100)
 REL_RESP = 1e-6  # central differences on converged solves
 
 
-def _lng_star(backend, sigma1, h1_R, x0, k):
+def _lng_star(backend, h1_R, sigma1, x0, k):
     status, _, d, _, _ = solve_sonic(
-        backend, PURE, sigma1, h1_R, T0, x0, TIGHT, k=k
+        backend, h1_R, sigma1, PURE, T0, x0, TIGHT, k=k
     )
     assert status == Status.OK
     return math.log(d.g)
@@ -276,17 +276,17 @@ def _response_setup(kind, params, q):
     if kind == 'ideal':
         be = _ideal(params)
         rho1 = P0 / (R * T0)
-        sigma1, h1_R, W1 = _stagnation(be, P0, T0, rho1)
+        h1_R, sigma1, W1 = _stagnation(be, P0, T0, rho1)
     else:
-        be, rho1, sigma1, h1_R, W1 = _virial_setup(*params)
+        be, rho1, h1_R, sigma1, W1 = _virial_setup(*params)
     k = (q / rho1) ** 2
     x0 = initial_guess(T0, rho1, W1)
     status, x, d, _, _ = solve_sonic(
-        be, PURE, sigma1, h1_R, T0, x0, TIGHT, k=k
+        be, h1_R, sigma1, PURE, T0, x0, TIGHT, k=k
     )
     assert status == Status.OK
     J = jacobian(d, math.exp(x[0]), T0, k=k)
-    return be, sigma1, h1_R, x, d, J, k
+    return be, h1_R, sigma1, x, d, J, k
 
 
 def _check_fd(analytic, plus, minus, h):
@@ -296,28 +296,28 @@ def _check_fd(analytic, plus, minus, h):
 
 @pytest.mark.parametrize('kind, params, q', _response_cases())
 def test_sonic_response_entropy_direction(kind, params, q):
-    be, sigma1, h1_R, x, d, J, k = _response_setup(kind, params, q)
-    status, dlng = sonic_response(J, d, T0, 1.0, 0.0, k=k)
+    be, h1_R, sigma1, x, d, J, k = _response_setup(kind, params, q)
+    status, dlng = sonic_response(J, d, T0, 0.0, 1.0, k=k)
     assert status == Status.OK
     h = 1e-5
     _check_fd(
         dlng,
-        _lng_star(be, sigma1 + h, h1_R, x, k),
-        _lng_star(be, sigma1 - h, h1_R, x, k),
+        _lng_star(be, h1_R, sigma1 + h, x, k),
+        _lng_star(be, h1_R, sigma1 - h, x, k),
         h,
     )
 
 
 @pytest.mark.parametrize('kind, params, q', _response_cases())
 def test_sonic_response_enthalpy_direction(kind, params, q):
-    be, sigma1, h1_R, x, d, J, k = _response_setup(kind, params, q)
-    status, dlng = sonic_response(J, d, T0, 0.0, 1.0, k=k)
+    be, h1_R, sigma1, x, d, J, k = _response_setup(kind, params, q)
+    status, dlng = sonic_response(J, d, T0, 1.0, 0.0, k=k)
     assert status == Status.OK
     h = 1e-3  # K, in h_ref / R
     _check_fd(
         dlng,
-        _lng_star(be, sigma1, h1_R + h, x, k),
-        _lng_star(be, sigma1, h1_R - h, x, k),
+        _lng_star(be, h1_R + h, sigma1, x, k),
+        _lng_star(be, h1_R - h, sigma1, x, k),
         h,
     )
 
@@ -326,15 +326,15 @@ def test_sonic_response_enthalpy_direction(kind, params, q):
     'kind, params, q', [c for c in _response_cases() if c[2] > 0.0]
 )
 def test_sonic_response_k_direction(kind, params, q):
-    be, sigma1, h1_R, x, d, J, k = _response_setup(kind, params, q)
+    be, h1_R, sigma1, x, d, J, k = _response_setup(kind, params, q)
     status, dlng = sonic_response(J, d, T0, 0.0, 0.0, k=k, dlnk=1.0)
     assert status == Status.OK
     assert dlng != 0.0
     h = 1e-5
     _check_fd(
         dlng,
-        _lng_star(be, sigma1, h1_R, x, k * math.exp(h)),
-        _lng_star(be, sigma1, h1_R, x, k * math.exp(-h)),
+        _lng_star(be, h1_R, sigma1, x, k * math.exp(h)),
+        _lng_star(be, h1_R, sigma1, x, k * math.exp(-h)),
         h,
     )
 
@@ -343,23 +343,23 @@ def test_sonic_response_k_direction(kind, params, q):
 def test_sonic_response_is_linear(kind, params, q):
     """A combined direction equals the weighted sum of single ones."""
     _, _, _, _, d, J, k = _response_setup(kind, params, q)
-    _, a = sonic_response(J, d, T0, 1.0, 0.0, k=k)
-    _, b = sonic_response(J, d, T0, 0.0, 1.0, k=k)
+    _, a = sonic_response(J, d, T0, 0.0, 1.0, k=k)
+    _, b = sonic_response(J, d, T0, 1.0, 0.0, k=k)
     _, c = sonic_response(J, d, T0, 0.0, 0.0, k=k, dlnk=1.0)
-    _, combined = sonic_response(J, d, T0, 0.3, -2.0, k=k, dlnk=0.7)
+    _, combined = sonic_response(J, d, T0, -2.0, 0.3, k=k, dlnk=0.7)
     assert combined == pytest.approx(0.3 * a - 2.0 * b + 0.7 * c, rel=1e-12)
 
 
 def test_sonic_response_k_zero_ignores_dlnk():
     _, _, _, _, d, J, _ = _response_setup('virial', (5.0e-5, 5.0e6), 0.0)
-    assert sonic_response(J, d, T0, 0.4, 1.5) == sonic_response(
-        J, d, T0, 0.4, 1.5, k=0.0, dlnk=3.0
+    assert sonic_response(J, d, T0, 1.5, 0.4) == sonic_response(
+        J, d, T0, 1.5, 0.4, k=0.0, dlnk=3.0
     )
 
 
 def test_sonic_response_singular_jacobian():
     _, _, _, _, d, _, _ = _response_setup('ideal', 1.4, 0.25)
-    status, dlng = sonic_response((1.0, 2.0, 2.0, 4.0), d, T0, 1.0, 0.0)
+    status, dlng = sonic_response((1.0, 2.0, 2.0, 4.0), d, T0, 0.0, 1.0)
     assert status == Status.SINGULAR_JACOBIAN
     assert math.isnan(dlng)
 
@@ -367,8 +367,8 @@ def test_sonic_response_singular_jacobian():
 # ---------------------------------------------------------------------------
 # reference_response: how a state fixed by (p, T) moves with p and T
 # ---------------------------------------------------------------------------
-# reference_response(d_ref, T_ref, dlnp, dlnT) -> (dsigma, dh_R, dlnrho):
-# the changes in s/R, h/R (K), and ln rho for relative changes in p and T.
+# reference_response(d_ref, T_ref, dlnp, dlnT) -> (dlnrho, dh_R, dsigma):
+# the changes in ln rho, h/R (K), and s/R for relative changes in p and T.
 # Checked against finite differences of state_from_pT, which fixes the
 # state from (p, T) exactly as the mode solvers do.
 
@@ -377,11 +377,11 @@ REL_REF_FD = 1e-7
 
 
 def _state_at(backend, p, T):
-    """(sigma, h/R, ln rho, d) of the state fixed by (p, T)."""
+    """(ln rho, h/R, sigma, d) of the state fixed by (p, T)."""
     R_eos = backend.constants().R
     status, rho, d, _ = state_from_pT(backend, R_eos, p, T, PURE, TIGHT)
     assert status == Status.OK
-    return d.S, T * d.H, math.log(rho), d
+    return math.log(rho), T * d.H, d.S, d
 
 
 def _ref_cases():
@@ -419,7 +419,7 @@ def test_reference_response_vs_fd(kind, param, p, T, dlnp, dlnT):
     h = 1e-5
     plus = _state_at(be, p * math.exp(h * dlnp), T * math.exp(h * dlnT))
     minus = _state_at(be, p * math.exp(-h * dlnp), T * math.exp(-h * dlnT))
-    for i, name in enumerate(('dsigma', 'dh_R', 'dlnrho')):
+    for i, name in enumerate(('dlnrho', 'dh_R', 'dsigma')):
         fd = (plus[i] - minus[i]) / (2.0 * h)
         scale = max(1.0, abs(fd), abs(plus[i]) * h)
         assert abs(analytic[i] - fd) <= REL_REF_FD * scale, name
@@ -432,7 +432,7 @@ def test_reference_response_ideal_closed_form(gamma):
     be = _ideal(gamma)
     _, _, _, d = _state_at(be, P0, T0)
     for dlnp, dlnT in DIRECTIONS:
-        dsigma, dh_R, dlnrho = reference_response(d, T0, dlnp, dlnT)
+        dlnrho, dh_R, dsigma = reference_response(d, T0, dlnp, dlnT)
         assert dlnrho == pytest.approx(dlnp - dlnT, rel=1e-14, abs=1e-15)
         assert dsigma == pytest.approx(
             d.C * dlnT - dlnrho, rel=1e-13, abs=1e-14
@@ -465,7 +465,7 @@ def test_reference_response_pressure_alone_keeps_temperature():
     """At fixed T, only the density changes, so dsigma = -B d ln rho."""
     be, _, _, _, _ = _virial_setup(5.0e-5, 20.0e6)
     _, _, _, d = _state_at(be, 20.0e6, T0)
-    dsigma, _, dlnrho = reference_response(d, T0, 1.0, 0.0)
+    dlnrho, _, dsigma = reference_response(d, T0, 1.0, 0.0)
     assert dlnrho == pytest.approx(d.Z / d.Q, rel=1e-14)
     assert dsigma == pytest.approx(-d.B * dlnrho, rel=1e-14)
 

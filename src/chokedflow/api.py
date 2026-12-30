@@ -47,10 +47,10 @@ def solve(
     opts: SolverOptions = options if options is not None else _DEFAULT_OPTIONS
     if isinstance(inp, StagnationInput):
         return stagnation.run(
-            fluid.backend, fluid.z, inp, opts, guess, meter=meter
+            fluid.backend, inp, fluid.z, opts, guess, meter=meter
         )
     if isinstance(inp, StaticInput):
         return static.run(
-            fluid.backend, fluid.z, inp, opts, guess, meter=meter
+            fluid.backend, inp, fluid.z, opts, guess, meter=meter
         )
     raise TypeError(f'unsupported input type: {type(inp).__name__}')

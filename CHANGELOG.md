@@ -50,6 +50,17 @@ uses [Semantic Versioning](https://semver.org/).
 - `Meter` takes the throat diameter `d` (required) and the upstream pipe
   diameter `D` (default inf) instead of `beta`, which is now derived as
   d / D; `solve()` and the mode solvers take it as the keyword-only `meter`
+- Kernel arguments and return values follow one order: state variables
+  as p, T, rho, h, s (those that apply), then the mole fractions `z`, then
+  any other inputs. Changed: `solvers.sonic.solve_sonic`,
+  `validation.check_state`, `validation.saturation_margin`,
+  `validation.crosscheck_max_flux`, and the `run()` entry point of each
+  input mode (`z` after the state inputs); `solvers.sonic.residuals`,
+  `solve_sonic`, `sonic_response`, and `validation.crosscheck_max_flux`
+  (enthalpy before entropy);
+  `solvers.sonic.critical_flow_function(R, p0, T0, g_star)`; and
+  `solvers.sonic.reference_response`, which now returns
+  `(dlnrho, dh_R, dsigma)`
 
 ### Fixed
 

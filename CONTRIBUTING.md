@@ -61,7 +61,17 @@ every commit.
 - Strings use single quotes; docstrings use triple double quotes in Google
   style. Docstrings state the formulas they implement and do not rely on
   external documents.
-- New status codes and mode values are appended, never renumbered.
+- **Argument order** in the kernel: the backend (or fluid constants), then
+  the state variables in the order p, T, rho, h (or h_R = h/R), s (or
+  sigma = s/R), including only those that apply, then the mole fractions
+  `z`, then any other inputs (values to compare against, scales, starting
+  points, options). Return values that are state variables, or changes in
+  them, follow the same order. Function names follow it too, as in
+  `state_from_pT` and `state_from_hs`. For example,
+  `check_state(backend, p, T, z, where, p_label, T_label)` and
+  `solve_sonic(backend, h_ref_R, sigma_ref, z, T_s, x0, opts, *, k)`.
+- New status codes and mode values are appended for now; all enums are
+  reordered once before 1.0.0, and are never renumbered after it.
 
 ## Tests
 

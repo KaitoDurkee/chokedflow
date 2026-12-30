@@ -126,7 +126,7 @@ def test_solve_matches_run():
     fluid = _n2()
     _same_result(
         solve(fluid, INP),
-        run(fluid.backend, fluid.z, INP, SolverOptions()),
+        run(fluid.backend, INP, fluid.z, SolverOptions()),
     )
 
 
@@ -147,7 +147,7 @@ def test_solve_passes_guess():
     guess = (cold.T_star * 310.0 / 300.0, cold.rho_star)
     _same_result(
         solve(fluid, hot, guess=guess),
-        run(fluid.backend, fluid.z, hot, SolverOptions(), guess),
+        run(fluid.backend, hot, fluid.z, SolverOptions(), guess),
     )
 
 
@@ -167,7 +167,7 @@ def test_solve_static_dispatches_to_static_run():
     inp = StaticInput(5.0e6, 300.0)
     _same_result(
         solve(fluid, inp, meter=METER),
-        static.run(fluid.backend, fluid.z, inp, SolverOptions(), meter=METER),
+        static.run(fluid.backend, inp, fluid.z, SolverOptions(), meter=METER),
     )
 
 
@@ -183,7 +183,7 @@ def test_solve_static_without_meter():
     inp = StaticInput(5.0e6, 300.0)
     _same_result(
         solve(fluid, inp),
-        static.run(fluid.backend, fluid.z, inp, SolverOptions()),
+        static.run(fluid.backend, inp, fluid.z, SolverOptions()),
     )
 
 
@@ -195,7 +195,7 @@ def test_solve_static_passes_options_and_guess():
     guess = (first.T_star, first.rho_star)
     _same_result(
         solve(fluid, inp, opts, guess, meter=METER),
-        static.run(fluid.backend, fluid.z, inp, opts, guess, meter=METER),
+        static.run(fluid.backend, inp, fluid.z, opts, guess, meter=METER),
     )
 
 
@@ -203,7 +203,7 @@ def test_solve_stagnation_passes_meter():
     fluid = _n2()
     _same_result(
         solve(fluid, INP, meter=METER),
-        run(fluid.backend, fluid.z, INP, SolverOptions(), meter=METER),
+        run(fluid.backend, INP, fluid.z, SolverOptions(), meter=METER),
     )
     assert solve(fluid, INP, meter=METER).mdot > 0.0
 

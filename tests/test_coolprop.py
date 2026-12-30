@@ -423,7 +423,7 @@ def test_saturation_temperature_coolprop_exception_is_backend_error():
 # ---------------------------------------------------------------------------
 
 
-def _max_flux_on_isentrope(s, s0, h0, p0):
+def _max_flux_on_isentrope(s, p0, h0, s0):
     """Largest mass flux rho u on the isentrope s0, using CoolProp only.
 
     Works on a mass basis throughout. At each static pressure p on the
@@ -433,9 +433,9 @@ def _max_flux_on_isentrope(s, s0, h0, p0):
 
     Args:
         s: CoolProp AbstractState, updated in place.
+        p0: Stagnation pressure, Pa; the search spans 0.2 p0 to 0.95 p0.
         s0: Specific entropy of the isentrope, J/(kg K).
         h0: Specific stagnation enthalpy, J/kg.
-        p0: Stagnation pressure, Pa; the search spans 0.2 p0 to 0.95 p0.
 
     Returns:
         The maximum mass flux G*, kg/(m^2 s).
@@ -465,9 +465,9 @@ def _brute_force_cstar(cp_name, p0, T0):
     """C* from maximizing rho u along the isentrope, using CoolProp only."""
     s = _state(cp_name)
     s.update(CP.PT_INPUTS, p0, T0)
-    s0, h0 = s.smass(), s.hmass()
+    h0, s0 = s.hmass(), s.smass()
     R_s = s.gas_constant() / s.molar_mass()  # J/(kg K), specific
-    G_star = _max_flux_on_isentrope(s, s0, h0, p0)
+    G_star = _max_flux_on_isentrope(s, p0, h0, s0)
     return G_star * math.sqrt(R_s * T0) / p0
 
 
@@ -501,7 +501,7 @@ def _brute_force_static(cp_name, p1, T1, beta, Cd):
     def continuity(p0):
         """Inlet mass flux minus the actual throat mass flux per A1."""
         h0, _, u1 = stagnation(p0)
-        return rho1 * u1 - q * _max_flux_on_isentrope(s, s1, h0, p0)
+        return rho1 * u1 - q * _max_flux_on_isentrope(s, p0, h0, s1)
 
     lo, hi = p1, 1.5 * p1
     assert continuity(lo) <= 0.0 < continuity(hi)
@@ -513,7 +513,7 @@ def _brute_force_static(cp_name, p1, T1, beta, Cd):
             hi = mid
     p0 = 0.5 * (lo + hi)
     h0, T0, u1 = stagnation(p0)
-    G_star = _max_flux_on_isentrope(s, s1, h0, p0)
+    G_star = _max_flux_on_isentrope(s, p0, h0, s1)
     return p0, T0, G_star * math.sqrt(R_s * T0) / p0, u1
 
 

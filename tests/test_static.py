@@ -1,6 +1,6 @@
 """Tests for static.run, the static-input pipeline (p1, T1 at station 1).
 
-run(backend, z, inp, opts, guess=None, *, meter=None) -> Result. The
+run(backend, inp, z, opts, guess=None, *, meter=None) -> Result. The
 upstream static state is measured in a pipe of diameter D feeding a throat
 of diameter d, so the gas approaches with velocity u1. Contract tested here:
 
@@ -193,7 +193,7 @@ def _virial(B):
 @pytest.mark.parametrize('meter', METERS, ids=METER_IDS)
 @pytest.mark.parametrize('gamma', GAMMAS)
 def test_ideal_closed_form(gamma, meter):
-    res = run(_ideal(gamma), PURE, StaticInput(P1, T1), OPTS, meter=meter)
+    res = run(_ideal(gamma), StaticInput(P1, T1), PURE, OPTS, meter=meter)
     assert res.status == Status.OK
     exact = _closed_form(gamma, P1, T1, meter)
     for name, value in exact.items():
@@ -206,8 +206,8 @@ def test_ideal_closed_form(gamma, meter):
 @pytest.mark.parametrize('gamma', GAMMAS)
 def test_ideal_c_star_independent_of_meter(gamma, meter):
     """C* is defined on the derived stagnation state, so beta drops out."""
-    res = run(_ideal(gamma), PURE, StaticInput(P1, T1), OPTS, meter=meter)
-    ref = stagnation.run(_ideal(gamma), PURE, StagnationInput(P1, T1), OPTS)
+    res = run(_ideal(gamma), StaticInput(P1, T1), PURE, OPTS, meter=meter)
+    ref = stagnation.run(_ideal(gamma), StagnationInput(P1, T1), PURE, OPTS)
     assert res.C_star == pytest.approx(ref.C_star, rel=REL)
 
 
@@ -218,14 +218,14 @@ def test_ideal_starting_estimate_is_the_solution(gamma, meter):
 
     Starting from the beta = 0 estimate instead takes 2 or 3 steps.
     """
-    res = run(_ideal(gamma), PURE, StaticInput(P1, T1), OPTS, meter=meter)
+    res = run(_ideal(gamma), StaticInput(P1, T1), PURE, OPTS, meter=meter)
     assert res.status == Status.OK
     assert res.iterations <= 1
 
 
 def test_ideal_stagnation_above_static():
     meter = METERS[2]
-    res = run(_ideal(1.4), PURE, StaticInput(P1, T1), OPTS, meter=meter)
+    res = run(_ideal(1.4), StaticInput(P1, T1), PURE, OPTS, meter=meter)
     assert res.p0 > P1
     assert res.T0 > T1
     assert res.u1 > 0.0
@@ -253,8 +253,8 @@ COMPARED = [
 @pytest.mark.parametrize('B, p1', VIRIAL_CASES)
 def test_beta_zero_equals_stagnation_solve(B, p1, meter):
     be = _virial(B)
-    res = run(be, PURE, StaticInput(p1, T1), OPTS, meter=meter)
-    ref = stagnation.run(be, PURE, StagnationInput(p1, T1), OPTS, meter=meter)
+    res = run(be, StaticInput(p1, T1), PURE, OPTS, meter=meter)
+    ref = stagnation.run(be, StagnationInput(p1, T1), PURE, OPTS, meter=meter)
     assert res.status == Status.OK
     assert res.u1 == 0.0
     assert res.p0 == pytest.approx(p1, rel=REL)
@@ -274,11 +274,11 @@ def test_beta_zero_equals_stagnation_solve(B, p1, meter):
 @pytest.mark.parametrize('B, p1', VIRIAL_CASES)
 def test_virial_matches_stagnation_solve_at_derived_state(B, p1, meter):
     be = _virial(B)
-    res = run(be, PURE, StaticInput(p1, T1), TIGHT, meter=meter)
+    res = run(be, StaticInput(p1, T1), PURE, TIGHT, meter=meter)
     assert res.status == Status.OK
     assert res.p0 > p1
     ref = stagnation.run(
-        be, PURE, StagnationInput(res.p0, res.T0), TIGHT, meter=meter
+        be, StagnationInput(res.p0, res.T0), PURE, TIGHT, meter=meter
     )
     assert ref.status == Status.OK
     for name in [*COMPARED, 'rho0', 'mdot']:
@@ -292,7 +292,7 @@ def test_virial_matches_stagnation_solve_at_derived_state(B, p1, meter):
 def test_virial_continuity(B, p1, meter):
     """rho1 u1 A1 = Cd rho* a* A*, with molar densities."""
     be = _virial(B)
-    res = run(be, PURE, StaticInput(p1, T1), OPTS, meter=meter)
+    res = run(be, StaticInput(p1, T1), PURE, OPTS, meter=meter)
     M_be = be.constants().M
     A_star = 0.25 * math.pi * meter.d**2
     A1 = 0.25 * math.pi * meter.D**2
@@ -305,7 +305,7 @@ def test_virial_continuity(B, p1, meter):
 @pytest.mark.parametrize('meter', METERS, ids=METER_IDS)
 @pytest.mark.parametrize('B, p1', VIRIAL_CASES)
 def test_virial_converges_quadratically(B, p1, meter):
-    res = run(_virial(B), PURE, StaticInput(p1, T1), OPTS, meter=meter)
+    res = run(_virial(B), StaticInput(p1, T1), PURE, OPTS, meter=meter)
     assert res.status == Status.OK
     assert 1 <= res.iterations <= 6
 
@@ -316,7 +316,7 @@ def test_virial_converges_quadratically(B, p1, meter):
 
 
 def test_result_type_and_mode():
-    res = run(_ideal(1.4), PURE, StaticInput(P1, T1), OPTS)
+    res = run(_ideal(1.4), StaticInput(P1, T1), PURE, OPTS)
     assert isinstance(res, Result)
     assert res.ok
     assert res.mode == Mode.STATIC
@@ -324,14 +324,14 @@ def test_result_type_and_mode():
 
 def test_inputs_and_meter_recorded():
     meter = METERS[2]
-    res = run(_ideal(1.4), PURE, StaticInput(P1, T1), OPTS, meter=meter)
+    res = run(_ideal(1.4), StaticInput(P1, T1), PURE, OPTS, meter=meter)
     assert (res.p1, res.T1) == (P1, T1)
     assert (res.d, res.D, res.Cd) == (meter.d, meter.D, meter.Cd)
     assert res.beta == meter.d / meter.D
 
 
 def test_no_meter_recorded_as_used():
-    res = run(_ideal(1.4), PURE, StaticInput(P1, T1), OPTS)
+    res = run(_ideal(1.4), StaticInput(P1, T1), PURE, OPTS)
     assert math.isnan(res.d)
     assert math.isnan(res.D)
     assert res.beta == 0.0
@@ -343,13 +343,13 @@ def test_no_meter_recorded_as_used():
 @pytest.mark.parametrize('level', list(CheckLevel))
 def test_check_level_recorded(level):
     opts = dataclasses.replace(OPTS, checks=level)
-    res = run(_ideal(1.4), PURE, StaticInput(P1, T1), opts)
+    res = run(_ideal(1.4), StaticInput(P1, T1), PURE, opts)
     assert res.checks == level
 
 
 def test_provenance_recorded():
     be = _ideal(1.4)
-    res = run(be, PURE, StaticInput(P1, T1), OPTS)
+    res = run(be, StaticInput(P1, T1), PURE, OPTS)
     assert res.backend == be.name
     assert res.backend_version == be.version
     assert res.fluid_id == be.fluid_id
@@ -357,7 +357,7 @@ def test_provenance_recorded():
 
 def test_inputs_and_provenance_recorded_on_failure():
     meter = METERS[1]
-    res = run(FailingBackend(), PURE, StaticInput(P1, T1), OPTS, meter=meter)
+    res = run(FailingBackend(), StaticInput(P1, T1), PURE, OPTS, meter=meter)
     _assert_failed(res)
     assert (res.p1, res.T1) == (P1, T1)
     assert (res.d, res.D, res.Cd) == (meter.d, meter.D, meter.Cd)
@@ -366,7 +366,7 @@ def test_inputs_and_provenance_recorded_on_failure():
 
 
 def test_clean_success_has_empty_message():
-    res = run(_ideal(1.4), PURE, StaticInput(P1, T1), OPTS, meter=METERS[1])
+    res = run(_ideal(1.4), StaticInput(P1, T1), PURE, OPTS, meter=METERS[1])
     assert res.message == ''
 
 
@@ -381,7 +381,7 @@ BAD = [0.0, -1.0, math.nan, math.inf]
 @pytest.mark.parametrize('bad', BAD)
 def test_invalid_pressure(level, bad):
     opts = dataclasses.replace(OPTS, checks=level)
-    res = run(_ideal(1.4), PURE, StaticInput(bad, T1), opts)
+    res = run(_ideal(1.4), StaticInput(bad, T1), PURE, opts)
     _assert_failed(res, Status.INVALID_INPUT)
 
 
@@ -389,7 +389,7 @@ def test_invalid_pressure(level, bad):
 @pytest.mark.parametrize('bad', BAD)
 def test_invalid_temperature(level, bad):
     opts = dataclasses.replace(OPTS, checks=level)
-    res = run(_ideal(1.4), PURE, StaticInput(P1, bad), opts)
+    res = run(_ideal(1.4), StaticInput(P1, bad), PURE, opts)
     _assert_failed(res, Status.INVALID_INPUT)
 
 
@@ -398,7 +398,7 @@ def test_invalid_temperature(level, bad):
     [(0.0, 100.0), (250.0, -1.0), (math.nan, 100.0), (250.0, math.inf)],
 )
 def test_invalid_guess(guess):
-    res = run(_ideal(1.4), PURE, StaticInput(P1, T1), OPTS, guess)
+    res = run(_ideal(1.4), StaticInput(P1, T1), PURE, OPTS, guess)
     _assert_failed(res, Status.INVALID_INPUT)
 
 
@@ -421,14 +421,14 @@ def test_invalid_guess(guess):
     ],
 )
 def test_invalid_meter(meter):
-    res = run(_ideal(1.4), PURE, StaticInput(P1, T1), OPTS, meter=meter)
+    res = run(_ideal(1.4), StaticInput(P1, T1), PURE, OPTS, meter=meter)
     _assert_failed(res, Status.INVALID_INPUT)
 
 
 def test_cd_above_one_allowed():
     """Cd is not capped at 1: calibrations can exceed it slightly."""
     meter = Meter(D_THROAT, D_THROAT / 0.5, 1.003)
-    res = run(_ideal(1.4), PURE, StaticInput(P1, T1), OPTS, meter=meter)
+    res = run(_ideal(1.4), StaticInput(P1, T1), PURE, OPTS, meter=meter)
     assert res.status == Status.OK
 
 
@@ -438,7 +438,7 @@ def test_cd_above_one_allowed():
 )
 def test_no_subsonic_inlet_state(meter):
     assert meter.Cd * meter.beta**2 >= 1.0
-    res = run(_ideal(1.4), PURE, StaticInput(P1, T1), OPTS, meter=meter)
+    res = run(_ideal(1.4), StaticInput(P1, T1), PURE, OPTS, meter=meter)
     _assert_failed(res, Status.INVALID_INPUT)
 
 
@@ -453,7 +453,7 @@ def test_no_subsonic_inlet_state(meter):
 )
 def test_station1_out_of_range_stops(p1, T1_):
     be = LimitedBackend(T_min=200.0, T_max=400.0, p_max=1.0e7)
-    res = run(be, PURE, StaticInput(p1, T1_), OPTS, meter=METERS[1])
+    res = run(be, StaticInput(p1, T1_), PURE, OPTS, meter=METERS[1])
     _assert_failed(res, Status.OUT_OF_RANGE)
     assert 'station 1' in res.message
     assert res.iterations == 0
@@ -461,14 +461,14 @@ def test_station1_out_of_range_stops(p1, T1_):
 
 def test_station1_out_of_range_unchecked_solves():
     be = LimitedBackend(T_min=200.0, T_max=400.0, p_max=1.0e7)
-    res = run(be, PURE, StaticInput(5.0e6, 450.0), OPTS_NONE)
+    res = run(be, StaticInput(5.0e6, 450.0), PURE, OPTS_NONE)
     assert res.status == Status.OK
 
 
 def test_station1_two_phase_stops():
     be = SaturatingBackend()
     T_dew = SaturatingBackend.T_sat(1.0e6)
-    res = run(be, PURE, StaticInput(1.0e6, T_dew - 1.0), OPTS)
+    res = run(be, StaticInput(1.0e6, T_dew - 1.0), PURE, OPTS)
     _assert_failed(res, Status.TWO_PHASE)
     assert res.sat_margin_K == pytest.approx(-1.0, abs=1e-9)
     assert 'station 1' in res.message
@@ -479,7 +479,7 @@ def test_throat_two_phase_flagged_keeps_values():
     be = SaturatingBackend()
     p1 = 1.0e6
     T1_ = SaturatingBackend.T_sat(p1) + 5.0
-    res = run(be, PURE, StaticInput(p1, T1_), OPTS, meter=METERS[1])
+    res = run(be, StaticInput(p1, T1_), PURE, OPTS, meter=METERS[1])
     assert res.status == Status.TWO_PHASE
     assert res.sat_margin_K < 0.0
     assert 'throat' in res.message
@@ -490,10 +490,10 @@ def test_throat_two_phase_flagged_keeps_values():
 def test_stagnation_out_of_range_flagged_keeps_values():
     """T1 and T* inside the limits, the derived T0 above T_max."""
     meter = METERS[3]  # beta 0.7: T0 well above T1
-    ref = run(_ideal(1.4), PURE, StaticInput(P1, T1), OPTS, meter=meter)
+    ref = run(_ideal(1.4), StaticInput(P1, T1), PURE, OPTS, meter=meter)
     T_max = 0.5 * (T1 + ref.T0)
     be = LimitedBackend(T_min=100.0, T_max=T_max, p_max=1.0e8)
-    res = run(be, PURE, StaticInput(P1, T1), OPTS, meter=meter)
+    res = run(be, StaticInput(P1, T1), PURE, OPTS, meter=meter)
     assert res.status == Status.OUT_OF_RANGE
     assert 'stagnation' in res.message
     for name in STATE_FIELDS:
@@ -504,9 +504,9 @@ def test_stagnation_out_of_range_flagged_keeps_values():
 
 def test_stagnation_out_of_range_unchecked():
     meter = METERS[3]
-    ref = run(_ideal(1.4), PURE, StaticInput(P1, T1), OPTS, meter=meter)
+    ref = run(_ideal(1.4), StaticInput(P1, T1), PURE, OPTS, meter=meter)
     be = LimitedBackend(T_min=100.0, T_max=0.5 * (T1 + ref.T0), p_max=1e8)
-    res = run(be, PURE, StaticInput(P1, T1), OPTS_NONE, meter=meter)
+    res = run(be, StaticInput(P1, T1), PURE, OPTS_NONE, meter=meter)
     assert res.status == Status.OK
     assert res.message == ''
 
@@ -514,13 +514,13 @@ def test_stagnation_out_of_range_unchecked():
 def test_throat_failure_takes_precedence_over_stagnation():
     """Throat below T_min and stagnation above T_max: throat first."""
     meter = METERS[3]
-    ref = run(_ideal(1.4), PURE, StaticInput(P1, T1), OPTS, meter=meter)
+    ref = run(_ideal(1.4), StaticInput(P1, T1), PURE, OPTS, meter=meter)
     be = LimitedBackend(
         T_min=0.5 * (ref.T_star + T1),
         T_max=0.5 * (T1 + ref.T0),
         p_max=1.0e8,
     )
-    res = run(be, PURE, StaticInput(P1, T1), OPTS, meter=meter)
+    res = run(be, StaticInput(P1, T1), PURE, OPTS, meter=meter)
     assert res.status == Status.OUT_OF_RANGE
     assert 'throat' in res.message
     assert 'stagnation' in res.message
@@ -532,10 +532,10 @@ def test_throat_status_takes_precedence_over_stagnation_range():
     T1_ = SaturatingBackend.T_sat(p1) + 5.0
     meter = METERS[1]
     ref = run(
-        SaturatingBackend(), PURE, StaticInput(p1, T1_), OPTS_NONE, meter=meter
+        SaturatingBackend(), StaticInput(p1, T1_), PURE, OPTS_NONE, meter=meter
     )
     be = SaturatingBackend(T_max=0.5 * (T1_ + ref.T0))
-    res = run(be, PURE, StaticInput(p1, T1_), OPTS, meter=meter)
+    res = run(be, StaticInput(p1, T1_), PURE, OPTS, meter=meter)
     assert res.status == Status.TWO_PHASE
     assert 'throat' in res.message
     assert 'stagnation' in res.message
@@ -543,7 +543,7 @@ def test_throat_status_takes_precedence_over_stagnation_range():
 
 def test_unchecked_leaves_margin_nan():
     be = SaturatingBackend()
-    res = run(be, PURE, StaticInput(1.0e6, 300.0), OPTS_NONE)
+    res = run(be, StaticInput(1.0e6, 300.0), PURE, OPTS_NONE)
     assert math.isnan(res.sat_margin_K)
 
 
@@ -553,14 +553,14 @@ def test_unchecked_leaves_margin_nan():
 
 
 def test_backend_failure():
-    res = run(FailingBackend(), PURE, StaticInput(P1, T1), OPTS_NONE)
+    res = run(FailingBackend(), StaticInput(P1, T1), PURE, OPTS_NONE)
     _assert_failed(res, Status.BACKEND_ERROR)
 
 
 def test_station1_density_not_converged():
     """One step cannot fix a strongly non-ideal station 1 state."""
     opts = dataclasses.replace(OPTS, max_iter=1)
-    res = run(_virial(5.0e-5), PURE, StaticInput(2.0e7, T1), opts)
+    res = run(_virial(5.0e-5), StaticInput(2.0e7, T1), PURE, opts)
     _assert_failed(res, Status.NOT_CONVERGED)
     assert res.iterations == 0  # the sonic solve never started
 
@@ -568,7 +568,7 @@ def test_station1_density_not_converged():
 def test_sonic_solve_not_converged():
     """A poor guess and few steps: the sonic solve reports its progress."""
     opts = dataclasses.replace(OPTS, max_iter=4)
-    res = run(_virial(5.0e-5), PURE, StaticInput(P1, T1), opts, (450.0, 50.0))
+    res = run(_virial(5.0e-5), StaticInput(P1, T1), PURE, opts, (450.0, 50.0))
     _assert_failed(res, Status.NOT_CONVERGED)
     assert res.iterations == 4
     assert math.isfinite(res.residual_norm)
@@ -582,11 +582,11 @@ def test_sonic_solve_not_converged():
 def test_warm_start_from_previous_result():
     be = _virial(5.0e-5)
     inp = StaticInput(2.0e7, T1)
-    first = run(be, PURE, inp, OPTS, meter=METERS[2])
+    first = run(be, inp, PURE, OPTS, meter=METERS[2])
     again = run(
         be,
-        PURE,
         inp,
+        PURE,
         OPTS,
         (first.T_star, first.rho_star),
         meter=METERS[2],
@@ -598,13 +598,13 @@ def test_warm_start_from_previous_result():
 
 def test_warm_start_from_neighbor_no_worse():
     be = _virial(5.0e-5)
-    cold = run(be, PURE, StaticInput(2.0e7, T1), OPTS, meter=METERS[2])
+    cold = run(be, StaticInput(2.0e7, T1), PURE, OPTS, meter=METERS[2])
     hot = StaticInput(2.0e7, 305.0)
-    fresh = run(be, PURE, hot, OPTS, meter=METERS[2])
+    fresh = run(be, hot, PURE, OPTS, meter=METERS[2])
     warm = run(
         be,
-        PURE,
         hot,
+        PURE,
         OPTS,
         (cold.T_star * 305.0 / T1, cold.rho_star),
         meter=METERS[2],
@@ -620,7 +620,7 @@ def test_warm_start_from_neighbor_no_worse():
 
 
 def _mdot(be, p1, T1_, meter):
-    res = run(be, PURE, StaticInput(p1, T1_), TIGHT, meter=meter)
+    res = run(be, StaticInput(p1, T1_), PURE, TIGHT, meter=meter)
     assert res.status == Status.OK
     return res.mdot
 
@@ -660,7 +660,7 @@ def test_ideal_sensitivities_closed_form(gamma, meter):
     from the area-Mach relation, d ln mdot / d ln Cd = 1 + S_q,
     d ln mdot / d ln d = 2 + 2 S_q, and d ln mdot / d ln D = -2 S_q.
     """
-    res = run(_ideal(gamma), PURE, StaticInput(P1, T1), OPTS_SENS, meter=meter)
+    res = run(_ideal(gamma), StaticInput(P1, T1), PURE, OPTS_SENS, meter=meter)
     mach1 = _closed_form(gamma, P1, T1, meter)['mach1']
     S_q = 0.5 * (gamma + 1.0) * mach1**2 / (1.0 - mach1**2)
     assert res.dlnmdot_dlnp1 == pytest.approx(1.0, rel=1e-12)
@@ -674,7 +674,7 @@ def test_ideal_sensitivities_closed_form(gamma, meter):
 @pytest.mark.parametrize('B, p1', VIRIAL_CASES)
 def test_virial_sensitivities_vs_fd(B, p1, meter):
     be = _virial(B)
-    res = run(be, PURE, StaticInput(p1, T1), OPTS_SENS, meter=meter)
+    res = run(be, StaticInput(p1, T1), PURE, OPTS_SENS, meter=meter)
     assert res.status == Status.OK
     for name, fd in _fd_all(be, p1, meter).items():
         _check(getattr(res, name), fd)
@@ -684,7 +684,7 @@ def test_virial_sensitivities_vs_fd(B, p1, meter):
 def test_meter_sensitivity_relations(B, p1):
     """Cd, d, and D enter only through Cd A* and q = Cd d^2 / D^2."""
     res = run(
-        _virial(B), PURE, StaticInput(p1, T1), OPTS_SENS, meter=METERS[2]
+        _virial(B), StaticInput(p1, T1), PURE, OPTS_SENS, meter=METERS[2]
     )
     S_q = res.dlnmdot_dlnCd - 1.0
     assert res.dlnmdot_dlnd == pytest.approx(2.0 + 2.0 * S_q, rel=1e-12)
@@ -696,8 +696,8 @@ def test_meter_sensitivity_relations(B, p1):
 def test_beta_zero_sensitivities(meter):
     """No approach velocity: the meter terms are exactly 1, 2, and 0."""
     be = _virial(5.0e-5)
-    res = run(be, PURE, StaticInput(P1, T1), OPTS_SENS, meter=meter)
-    ref = stagnation.run(be, PURE, StagnationInput(P1, T1), OPTS_SENS)
+    res = run(be, StaticInput(P1, T1), PURE, OPTS_SENS, meter=meter)
+    ref = stagnation.run(be, StagnationInput(P1, T1), PURE, OPTS_SENS)
     assert res.dlnmdot_dlnCd == 1.0
     assert res.dlnmdot_dlnd == 2.0
     assert res.dlnmdot_dlnD == 0.0
@@ -706,7 +706,7 @@ def test_beta_zero_sensitivities(meter):
 
 
 def test_sensitivities_without_meter_computed():
-    res = run(_virial(5.0e-5), PURE, StaticInput(P1, T1), OPTS_SENS)
+    res = run(_virial(5.0e-5), StaticInput(P1, T1), PURE, OPTS_SENS)
     assert math.isnan(res.mdot)
     for name in MDOT_SENS_STATIC:
         assert math.isfinite(getattr(res, name)), name
@@ -714,7 +714,7 @@ def test_sensitivities_without_meter_computed():
 
 def test_stagnation_only_sensitivities_stay_nan():
     res = run(
-        _virial(5.0e-5), PURE, StaticInput(P1, T1), OPTS_SENS, meter=METERS[1]
+        _virial(5.0e-5), StaticInput(P1, T1), PURE, OPTS_SENS, meter=METERS[1]
     )
     for name in SENS_NAN_IN_STATIC:
         assert math.isnan(getattr(res, name)), name
@@ -722,21 +722,21 @@ def test_stagnation_only_sensitivities_stay_nan():
 
 def test_sensitivities_not_requested_stay_nan():
     res = run(
-        _virial(5.0e-5), PURE, StaticInput(P1, T1), OPTS, meter=METERS[1]
+        _virial(5.0e-5), StaticInput(P1, T1), PURE, OPTS, meter=METERS[1]
     )
     for name in [*MDOT_SENS_STATIC, *SENS_NAN_IN_STATIC]:
         assert math.isnan(getattr(res, name)), name
 
 
 def test_sensitivities_nan_on_failure():
-    res = run(FailingBackend(), PURE, StaticInput(P1, T1), OPTS_SENS)
+    res = run(FailingBackend(), StaticInput(P1, T1), PURE, OPTS_SENS)
     for name in MDOT_SENS_STATIC:
         assert math.isnan(getattr(res, name)), name
 
 
 def test_sensitivities_add_no_message():
     res = run(
-        _virial(5.0e-5), PURE, StaticInput(P1, T1), OPTS_SENS, meter=METERS[1]
+        _virial(5.0e-5), StaticInput(P1, T1), PURE, OPTS_SENS, meter=METERS[1]
     )
     assert res.message == ''
 
@@ -767,10 +767,10 @@ CP_METER_IDS = [METER_IDS[0], METER_IDS[2], METER_IDS[3]]
 @pytest.mark.parametrize('fluid_id, cp_name, p1, T1_', CP_CASES)
 def test_coolprop_matches_stagnation_solve(fluid_id, cp_name, p1, T1_, meter):
     be = _coolprop(fluid_id)
-    res = run(be, PURE, StaticInput(p1, T1_), TIGHT, meter=meter)
+    res = run(be, StaticInput(p1, T1_), PURE, TIGHT, meter=meter)
     assert res.status == Status.OK
     ref = stagnation.run(
-        be, PURE, StagnationInput(res.p0, res.T0), TIGHT, meter=meter
+        be, StagnationInput(res.p0, res.T0), PURE, TIGHT, meter=meter
     )
     for name in [*COMPARED, 'rho0', 'mdot']:
         assert getattr(res, name) == pytest.approx(
@@ -785,7 +785,7 @@ def test_coolprop_matches_brute_force(fluid_id, cp_name, p1, T1_, meter):
     from test_coolprop import REL_BRUTE, _brute_force_static
 
     be = _coolprop(fluid_id)
-    res = run(be, PURE, StaticInput(p1, T1_), TIGHT, meter=meter)
+    res = run(be, StaticInput(p1, T1_), PURE, TIGHT, meter=meter)
     assert res.status == Status.OK
     p0, T0, c_star, u1 = _brute_force_static(
         cp_name, p1, T1_, meter.beta, meter.Cd
@@ -801,7 +801,7 @@ def test_coolprop_matches_brute_force(fluid_id, cp_name, p1, T1_, meter):
 def test_coolprop_methane_reference_case():
     """Regression values: methane, 10 MPa, 300 K, beta 0.5, Cd 0.99."""
     be = _coolprop('methane')
-    res = run(be, PURE, StaticInput(10.0e6, 300.0), OPTS, meter=METERS[2])
+    res = run(be, StaticInput(10.0e6, 300.0), PURE, OPTS, meter=METERS[2])
     assert res.status == Status.OK
     assert res.u1 == pytest.approx(62.9428, rel=1e-5)
     assert res.p0 == pytest.approx(10.149662e6, rel=1e-6)
@@ -813,7 +813,7 @@ def test_coolprop_methane_reference_case():
 def test_coolprop_sensitivities_vs_fd(fluid_id, cp_name, p1, T1_):
     be = _coolprop(fluid_id)
     meter = METERS[2]
-    res = run(be, PURE, StaticInput(p1, T1_), OPTS_SENS, meter=meter)
+    res = run(be, StaticInput(p1, T1_), PURE, OPTS_SENS, meter=meter)
     assert res.status == Status.OK
     d, D, Cd = meter.d, meter.D, meter.Cd
     e = math.exp
