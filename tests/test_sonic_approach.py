@@ -378,20 +378,36 @@ REL_REF_FD = 1e-7
 
 def _state_at(backend, p, T):
     """(sigma, h/R, ln rho, d) of the state fixed by (p, T)."""
-    status, rho, d, _ = state_from_pT(backend, R, p, T, PURE, TIGHT)
+    R_eos = backend.constants().R
+    status, rho, d, _ = state_from_pT(backend, R_eos, p, T, PURE, TIGHT)
     assert status == Status.OK
     return d.S, T * d.H, math.log(rho), d
 
 
 def _ref_cases():
+    """Ideal and virial gases, plus CoolProp fluids.
+
+    Both toys have D_tau H = 0 (their H depends on T only through c_v, a
+    constant), so only the CoolProp cases check the D_tau H term.
+    """
     cases = [('ideal', gamma, P0, T0) for gamma in GAMMAS]
     for B, p0, _ in VIRIAL_CASES:
         cases.append(('virial', B, p0, T0))
+    cases.append(('coolprop', 'methane', 10.0e6, 300.0))
+    cases.append(('coolprop', 'carbon_dioxide', 6.0e6, 320.0))
+    cases.append(('coolprop', 'nitrogen', 20.0e6, 150.0))
     return cases
 
 
 def _ref_backend(kind, param):
-    return _ideal(param) if kind == 'ideal' else _virial_setup(param, P0)[0]
+    if kind == 'ideal':
+        return _ideal(param)
+    if kind == 'virial':
+        return _virial_setup(param, P0)[0]
+    pytest.importorskip('CoolProp')
+    from chokedflow.backends.coolprop import CoolPropBackend
+
+    return CoolPropBackend(param)
 
 
 @pytest.mark.parametrize('dlnp, dlnT', DIRECTIONS)

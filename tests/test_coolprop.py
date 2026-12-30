@@ -423,16 +423,24 @@ def test_saturation_temperature_coolprop_exception_is_backend_error():
 # ---------------------------------------------------------------------------
 
 
-def _brute_force_cstar(cp_name, p0, T0):
-    """C* from maximizing rho*u along the isentrope, using CoolProp only.
+def _max_flux_on_isentrope(s, s0, h0, M, p0):
+    """Largest mass flux rho u on the isentrope s0, using CoolProp only.
 
-    u = sqrt(2 (h0 - h)); golden-section search on the static pressure.
-    Shares no code with chokedflow.
+    At each static pressure p on the isentrope, energy conservation gives
+    u = sqrt(2 (h0 - h) / M). The choked (sonic) throat is where rho u is
+    largest; golden-section search on p finds it. Shares no code with
+    chokedflow.
+
+    Args:
+        s: CoolProp AbstractState, updated in place.
+        s0: Molar entropy of the isentrope, J/(mol K).
+        h0: Molar stagnation enthalpy, J/mol.
+        M: Molar mass, kg/mol.
+        p0: Stagnation pressure, Pa; the search spans 0.2 p0 to 0.95 p0.
+
+    Returns:
+        The maximum mass flux G*, kg/(m^2 s).
     """
-    s = _state(cp_name)
-    s.update(CP.PT_INPUTS, p0, T0)
-    s0, h0 = s.smolar(), s.hmolar()
-    R, M = s.gas_constant(), s.molar_mass()
 
     def mass_flux(p):
         s.update(CP.PSmolar_INPUTS, p, s0)
@@ -451,7 +459,63 @@ def _brute_force_cstar(cp_name, p0, T0):
             a, c, Gc = c, d, Gd
             d = a + g * (b - a)
             Gd = mass_flux(d)
-    return max(Gc, Gd) * math.sqrt(R * T0 / M) / p0
+    return max(Gc, Gd)
+
+
+def _brute_force_cstar(cp_name, p0, T0):
+    """C* from maximizing rho u along the isentrope, using CoolProp only."""
+    s = _state(cp_name)
+    s.update(CP.PT_INPUTS, p0, T0)
+    s0, h0 = s.smolar(), s.hmolar()
+    R, M = s.gas_constant(), s.molar_mass()
+    G_star = _max_flux_on_isentrope(s, s0, h0, M, p0)
+    return G_star * math.sqrt(R * T0 / M) / p0
+
+
+def _brute_force_static(cp_name, p1, T1, beta, Cd):
+    """Static-input solution from nested 1-D searches, using CoolProp only.
+
+    Station 1 is fixed by (p1, T1). For a trial stagnation pressure p0 on
+    the isentrope s1, energy gives the approach velocity
+    u1 = sqrt(2 (h0 - h1) / M), and the inner search gives the ideal throat
+    mass flux G*(p0). Continuity with the actual mass flow,
+    rho1 M u1 = Cd beta^2 G*, fixes p0; bisection finds it.
+
+    Returns:
+        (p0, T0, C_star, u1) in Pa, K, dimensionless, and m/s.
+    """
+    s = _state(cp_name)
+    s.update(CP.PT_INPUTS, p1, T1)
+    s1, h1, rho1 = s.smolar(), s.hmolar(), s.rhomolar()
+    R, M = s.gas_constant(), s.molar_mass()
+    q = Cd * beta**2
+    if q == 0.0:
+        # No approach velocity: station 1 is the stagnation state
+        return p1, T1, _brute_force_cstar(cp_name, p1, T1), 0.0
+
+    def stagnation(p0):
+        """(h0, T0, u1) of the stagnation state at p0 on the isentrope."""
+        s.update(CP.PSmolar_INPUTS, p0, s1)
+        h0, T0 = s.hmolar(), s.T()
+        return h0, T0, math.sqrt(max(2.0 * (h0 - h1) / M, 0.0))
+
+    def continuity(p0):
+        """Inlet mass flux minus the actual throat mass flux per A1."""
+        h0, _, u1 = stagnation(p0)
+        return rho1 * M * u1 - q * _max_flux_on_isentrope(s, s1, h0, M, p0)
+
+    lo, hi = p1, 1.5 * p1
+    assert continuity(lo) <= 0.0 < continuity(hi)
+    for _ in range(60):
+        mid = 0.5 * (lo + hi)
+        if continuity(mid) <= 0.0:
+            lo = mid
+        else:
+            hi = mid
+    p0 = 0.5 * (lo + hi)
+    h0, T0, u1 = stagnation(p0)
+    G_star = _max_flux_on_isentrope(s, s1, h0, M, p0)
+    return p0, T0, G_star * math.sqrt(R * T0 / M) / p0, u1
 
 
 # Single-phase throat in every case
