@@ -6,7 +6,7 @@ Not implemented yet.
 import math
 from collections.abc import Sequence
 
-from chokedflow.backends.protocol import Backend, FluidConstants
+from chokedflow.backends.protocol import NAN, Backend, FluidConstants
 from chokedflow.groups import Derived
 from chokedflow.inputs import Meter, StaticInput
 from chokedflow.options import SolverOptions
@@ -14,12 +14,92 @@ from chokedflow.results import Result
 from chokedflow.solvers.meter import mass_flow, record_meter
 from chokedflow.solvers.sonic import (
     critical_flow_function,
+    jacobian,
+    reference_response,
     solve_sonic,
+    sonic_response,
     static_initial_guess,
 )
 from chokedflow.states import state_from_hs, state_from_pT
 from chokedflow.status import CheckLevel, Status
 from chokedflow.validation import check_eos_range, check_state
+
+
+def sensitivities(
+    d1: Derived,
+    d_star: Derived,
+    T1: float,
+    J: tuple[float, float, float, float],
+    k: float,
+) -> tuple[float, float, float]:
+    """Return the sensitivities of ln mdot for static inputs.
+
+    Uses the implicit function theorem at the converged sonic state, so no
+    equation-of-state calls are needed beyond those already made. Station 1
+    is fixed by (p1, T1), and the meter enters only through
+    q = Cd beta^2, via k = (q / rho1)^2. For the directions d ln p1 and
+    d ln T1, station 1 moves as given by reference_response, and k changes
+    with it through d ln k = -2 d ln rho1. For the q direction, station 1
+    is fixed and d ln k = 2 d ln q. In each direction, sonic_response gives
+    d ln g*, and since mdot = Cd A* G* with G* = sqrt(M R g*),
+
+        d ln mdot / d ln p1 = d ln g* / 2      (Cd, A* fixed)
+        d ln mdot / d ln T1 = d ln g* / 2      (Cd, A* fixed)
+        d ln G* / d ln q    = d ln g* / 2      (station 1 fixed)
+
+    The caller forms the meter terms from the last: with q = Cd d^2 / D^2
+    and A* = pi d^2 / 4, d ln mdot / d ln Cd = 1 + d ln G*/d ln q,
+    d ln mdot / d ln d = 2 + 2 d ln G*/d ln q, and
+    d ln mdot / d ln D = -2 d ln G*/d ln q. With k = 0 (beta = 0),
+    d ln G*/d ln q is exactly 0. Because F2 = 0 at convergence, the
+    dependence of T_s = T1 on T1 does not contribute.
+
+    Args:
+        d1: Derived quantities at station 1 (T1, rho1).
+        d_star: Derived quantities at the converged sonic state.
+        T1: Static temperature at station 1, K; also the scaling
+            temperature T_s used in the solve.
+        J: Jacobian (J11, J12, J21, J22) at the converged sonic state,
+            evaluated with T_s = T1 and the same k as the solve.
+        k: Approach kinetic-energy coefficient (q / rho1)^2 used in the
+            solve, m^6/mol^2.
+
+    Returns:
+        A tuple (dlnmdot_dlnp1, dlnmdot_dlnT1, dlnGstar_dlnq). All three
+        are NaN if the Jacobian is singular.
+
+    """
+    # solve for partial derivatives with respect to p1, at fixed T1
+    dsigma1: float
+    dh1_R: float
+    dlnrho1: float
+    dsigma1, dh1_R, dlnrho1 = reference_response(d1, T1, 1.0, 0.0)
+    dlngstar: float
+    status: Status
+    status, dlngstar = sonic_response(
+        J, d_star, T1, dsigma1, dh1_R, k=k, dlnk=-2.0 * dlnrho1
+    )
+    if status != Status.OK:
+        return (NAN, NAN, NAN)
+    dlnmdot_dlnp1: float = 0.5 * dlngstar
+
+    # solve for partial derivatives with respect to T1, at fixed p1
+    dsigma1, dh1_R, dlnrho1 = reference_response(d1, T1, 0.0, 1.0)
+    status, dlngstar = sonic_response(
+        J, d_star, T1, dsigma1, dh1_R, k=k, dlnk=-2.0 * dlnrho1
+    )
+    if status != Status.OK:
+        return (NAN, NAN, NAN)
+    dlnmdot_dlnT1: float = 0.5 * dlngstar
+
+    # solve for partial derivatives in the q direction: (p1, T1) fixed,
+    # k = (q / rho1)^2 changes
+    status, dlngstar = sonic_response(J, d_star, T1, 0.0, 0.0, k=k, dlnk=2.0)
+    if status != Status.OK:
+        return (NAN, NAN, NAN)
+    dlnGstar_dlnq: float = 0.5 * dlngstar
+
+    return (dlnmdot_dlnp1, dlnmdot_dlnT1, dlnGstar_dlnq)
 
 
 def run(
@@ -60,6 +140,11 @@ def run(
        A failure is flagged but the values are kept; the first failure
        sets the status, every failure adds a note, and sat_margin_K holds
        the throat margin.
+    9. Sensitivities of ln mdot to ln p1, ln T1, ln Cd, ln d, and ln D,
+      if opts.sensitivities is set, from the implicit function theorem
+      at the converged state; computed without a meter too, since none
+      depends on the value of d. The C* and stagnation-input mdot
+      sensitivities stay NaN.
 
     Physical failures never raise. Inputs, meter, mode, check level, and
     provenance are recorded on every result. Any solve failure leaves
@@ -131,7 +216,8 @@ def run(
             res.status = Status.INVALID_INPUT
             res.message = (
                 'meter d and Cd must be finite and positive '
-                f'and d < D, got d={meter.d!r}, D={meter.D!r}, Cd={meter.Cd!r}'
+                f'and d < D, got d={meter.d!r}, D={meter.D!r}, '
+                f'Cd={meter.Cd!r}'
             )
             return res
         else:
@@ -165,7 +251,7 @@ def run(
     if status != Status.OK:
         res.status = status
         res.message = (
-            f'static density solve failed ({status.name}) at '
+            f'station 1 density solve failed ({status.name}) at '
             f'p1={p1!r}, T1={T1!r}'
         )
         return res
@@ -211,7 +297,7 @@ def run(
         res.status = status
         res.message = (
             f'stagnation state solve failed ({status.name}) at '
-            f'h_R={h0_R!r}, sigma={sigma1!r}'
+            f'h0_R={h0_R!r}, sigma0={sigma1!r}'
         )
         return res
     p0: float = rho0 * c.R * T0 * d0.Z  # Pa
@@ -221,8 +307,6 @@ def run(
     res.p0 = p0  # Pa, stagnation pressure
     res.T0 = T0  # K, stagnation temperature
     res.rho0 = rho0  # mol/m^3, stagnation molar density
-    res.p1 = p1  # Pa, upstream static pressure
-    res.T1 = T1  # K, upstream static temperature
     res.rho1 = rho1  # mol/m^3, upstream static molar density
     res.u1 = q * rho_star * a_star / rho1  # m/s, approach velocity
     res.T_star = T_star  # K, throat static temperature
@@ -253,5 +337,15 @@ def run(
                 f'p_max={c.p_max!r}'
             )
     res.message = '; '.join(notes)
+
+    if opts.sensitivities:
+        J: tuple[float, float, float, float] = jacobian(d, T_star, T1, k=k)
+        dlnGstar_dlnq: float
+        res.dlnmdot_dlnp1, res.dlnmdot_dlnT1, dlnGstar_dlnq = sensitivities(
+            d1, d, T1, J, k
+        )
+        res.dlnmdot_dlnCd = 1.0 + dlnGstar_dlnq
+        res.dlnmdot_dlnd = 2.0 + 2.0 * dlnGstar_dlnq
+        res.dlnmdot_dlnD = -2.0 * dlnGstar_dlnq
 
     return res
