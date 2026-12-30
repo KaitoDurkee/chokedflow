@@ -1,6 +1,7 @@
 """Tests for stagnation.run, the full stagnation-input pipeline.
 
-run(backend, z, inp, opts, guess) -> Result. Contract tested here:
+run(backend, z, inp, opts, guess=None, *, meter=None) -> Result. Contract
+tested here:
 
 - Inputs (p0, T0), mode, check level and provenance are always recorded,
   whatever the outcome.
@@ -19,6 +20,10 @@ run(backend, z, inp, opts, guess) -> Result. Contract tested here:
   message unless there is something to note. The wording is not tested.
 - Sensitivities are computed only when requested; see
   test_sensitivities.py.
+- The meter (d, D, beta, Cd) is recorded; without one, d and D are NaN,
+  beta is 0, and Cd is 1. It does not affect the throat state or C* for
+  stagnation inputs; it sets mdot = Cd (pi d^2 / 4) G*, NaN without a meter.
+  The station 1 fields (p1, T1, rho1, u1) stay NaN.
 - Nothing raises for physical failures.
 
 References: the ideal gas (closed form), and the constant-virial toy,
@@ -33,7 +38,7 @@ import pytest
 
 from chokedflow.backends.ideal import R_UNIVERSAL, IdealGasBackend
 from chokedflow.groups import derived
-from chokedflow.inputs import Mode, StagnationInput
+from chokedflow.inputs import Meter, Mode, StagnationInput
 from chokedflow.options import SolverOptions
 from chokedflow.results import Result
 from chokedflow.solvers.sonic import (
@@ -495,3 +500,71 @@ def test_failure_has_message(case):
     assert not res.ok
     assert isinstance(res.message, str)
     assert res.message.strip() != ''
+
+
+# ---------------------------------------------------------------------------
+# Meter: recorded, sets mdot, and does not affect the throat state
+# ---------------------------------------------------------------------------
+
+METER = Meter(0.01, 0.02, 0.99)
+
+
+def test_meter_recorded():
+    res = run(
+        _ideal(1.4), PURE, StagnationInput(5.0e6, 300.0), OPTS, meter=METER
+    )
+    assert (res.d, res.D, res.Cd) == (METER.d, METER.D, METER.Cd)
+    assert res.beta == 0.5
+
+
+def test_no_meter_recorded_as_used():
+    res = run(_ideal(1.4), PURE, StagnationInput(5.0e6, 300.0), OPTS)
+    assert math.isnan(res.d)
+    assert math.isnan(res.D)
+    assert res.beta == 0.0
+    assert res.Cd == 1.0
+    assert math.isnan(res.mdot)
+
+
+def test_meter_recorded_on_failure():
+    res = run(
+        FailingBackend(),
+        PURE,
+        StagnationInput(5.0e6, 300.0),
+        OPTS,
+        meter=METER,
+    )
+    assert not res.ok
+    assert (res.d, res.D, res.Cd) == (METER.d, METER.D, METER.Cd)
+    assert math.isnan(res.mdot)
+
+
+@pytest.mark.parametrize('B, p0', VIRIAL_CASES)
+def test_meter_does_not_change_throat(B, p0):
+    be = VirialBackend(B)
+    inp = StagnationInput(p0, T0_VIRIAL)
+    with_meter = run(be, PURE, inp, OPTS, meter=METER)
+    without = run(be, PURE, inp, OPTS)
+    for name in STATE_FIELDS:
+        assert getattr(with_meter, name) == getattr(without, name), name
+
+
+@pytest.mark.parametrize('B, p0', VIRIAL_CASES)
+def test_mass_flow(B, p0):
+    res = run(
+        VirialBackend(B),
+        PURE,
+        StagnationInput(p0, T0_VIRIAL),
+        OPTS,
+        meter=METER,
+    )
+    A_star = 0.25 * math.pi * METER.d**2
+    assert res.mdot == pytest.approx(METER.Cd * A_star * res.G_star, rel=REL)
+
+
+def test_station1_fields_stay_nan():
+    res = run(
+        _ideal(1.4), PURE, StagnationInput(5.0e6, 300.0), OPTS, meter=METER
+    )
+    for name in ('p1', 'T1', 'rho1', 'u1'):
+        assert math.isnan(getattr(res, name)), name

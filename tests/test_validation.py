@@ -1,7 +1,7 @@
-"""Tests for the opt-in validity checks in chokedflow.validation.
+"""Tests for the validity checks in chokedflow.validation.
 
-Covers check_eos_range. saturation_margin and crosscheck_max_flux are not
-yet implemented and are not tested here.
+Covers check_eos_range. saturation_margin and check_state are tested in
+test_saturation.py; crosscheck_max_flux is not implemented yet.
 """
 
 import math

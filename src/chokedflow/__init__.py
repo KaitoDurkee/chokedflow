@@ -11,7 +11,7 @@ The package has two layers:
 
 from chokedflow.api import solve
 from chokedflow.fluid import Fluid
-from chokedflow.inputs import Mode, StagnationInput
+from chokedflow.inputs import Meter, Mode, StagnationInput, StaticInput
 from chokedflow.options import SolverOptions
 from chokedflow.results import Result
 from chokedflow.status import CheckLevel, Status
@@ -20,6 +20,8 @@ __all__ = [
     'Status',
     'CheckLevel',
     'StagnationInput',
+    'StaticInput',
+    'Meter',
     'Mode',
     'SolverOptions',
     'Result',

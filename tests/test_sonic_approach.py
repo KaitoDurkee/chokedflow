@@ -1,6 +1,7 @@
 """Tests for the shared sonic-state kernel with an approach velocity (k > 0).
 
-Covers residuals, jacobian, and solve_sonic with k > 0, and sonic_response.
+Covers residuals, jacobian, and solve_sonic with k > 0, sonic_response,
+and reference_response.
 With k > 0 the reference state is the upstream static state (station 1),
 k = (Cd beta^2 / rho1)^2, and the energy residual includes the approach
 kinetic energy (k / 2) g*, so that h0 / R = h1 / R + (k / 2) g*. Backends:
@@ -22,10 +23,12 @@ from chokedflow.solvers.sonic import (
     critical_flow_function,
     initial_guess,
     jacobian,
+    reference_response,
     residuals,
     solve_sonic,
     sonic_response,
 )
+from chokedflow.states import state_from_pT
 from chokedflow.status import Status
 from test_sonic import (
     GAMMAS,
@@ -359,3 +362,118 @@ def test_sonic_response_singular_jacobian():
     status, dlng = sonic_response((1.0, 2.0, 2.0, 4.0), d, T0, 1.0, 0.0)
     assert status == Status.SINGULAR_JACOBIAN
     assert math.isnan(dlng)
+
+
+# ---------------------------------------------------------------------------
+# reference_response: how a state fixed by (p, T) moves with p and T
+# ---------------------------------------------------------------------------
+# reference_response(d_ref, T_ref, dlnp, dlnT) -> (dsigma, dh_R, dlnrho):
+# the changes in s/R, h/R (K), and ln rho for relative changes in p and T.
+# Checked against finite differences of state_from_pT, which fixes the
+# state from (p, T) exactly as the mode solvers do.
+
+DIRECTIONS = [(1.0, 0.0), (0.0, 1.0), (0.3, -0.7)]
+REL_REF_FD = 1e-7
+
+
+def _state_at(backend, p, T):
+    """(sigma, h/R, ln rho, d) of the state fixed by (p, T)."""
+    R_eos = backend.constants().R
+    status, rho, d, _ = state_from_pT(backend, R_eos, p, T, PURE, TIGHT)
+    assert status == Status.OK
+    return d.S, T * d.H, math.log(rho), d
+
+
+def _ref_cases():
+    """Ideal and virial gases, plus CoolProp fluids.
+
+    Both toys have D_tau H = 0 (their H depends on T only through c_v, a
+    constant), so only the CoolProp cases check the D_tau H term.
+    """
+    cases = [('ideal', gamma, P0, T0) for gamma in GAMMAS]
+    for B, p0, _ in VIRIAL_CASES:
+        cases.append(('virial', B, p0, T0))
+    cases.append(('coolprop', 'methane', 10.0e6, 300.0))
+    cases.append(('coolprop', 'carbon_dioxide', 6.0e6, 320.0))
+    cases.append(('coolprop', 'nitrogen', 20.0e6, 150.0))
+    return cases
+
+
+def _ref_backend(kind, param):
+    if kind == 'ideal':
+        return _ideal(param)
+    if kind == 'virial':
+        return _virial_setup(param, P0)[0]
+    pytest.importorskip('CoolProp')
+    from chokedflow.backends.coolprop import CoolPropBackend
+
+    return CoolPropBackend(param)
+
+
+@pytest.mark.parametrize('dlnp, dlnT', DIRECTIONS)
+@pytest.mark.parametrize('kind, param, p, T', _ref_cases())
+def test_reference_response_vs_fd(kind, param, p, T, dlnp, dlnT):
+    be = _ref_backend(kind, param)
+    _, _, _, d = _state_at(be, p, T)
+    analytic = reference_response(d, T, dlnp, dlnT)
+    h = 1e-5
+    plus = _state_at(be, p * math.exp(h * dlnp), T * math.exp(h * dlnT))
+    minus = _state_at(be, p * math.exp(-h * dlnp), T * math.exp(-h * dlnT))
+    for i, name in enumerate(('dsigma', 'dh_R', 'dlnrho')):
+        fd = (plus[i] - minus[i]) / (2.0 * h)
+        scale = max(1.0, abs(fd), abs(plus[i]) * h)
+        assert abs(analytic[i] - fd) <= REL_REF_FD * scale, name
+
+
+@pytest.mark.parametrize('gamma', GAMMAS)
+def test_reference_response_ideal_closed_form(gamma):
+    """Ideal gas: rho = p / (R T), s/R = c_v/R ln T - ln rho + const, and
+    h/R = (c_p / R) T + const, with c_p / R = C + 1."""
+    be = _ideal(gamma)
+    _, _, _, d = _state_at(be, P0, T0)
+    for dlnp, dlnT in DIRECTIONS:
+        dsigma, dh_R, dlnrho = reference_response(d, T0, dlnp, dlnT)
+        assert dlnrho == pytest.approx(dlnp - dlnT, rel=1e-14, abs=1e-15)
+        assert dsigma == pytest.approx(
+            d.C * dlnT - dlnrho, rel=1e-13, abs=1e-14
+        )
+        assert dh_R == pytest.approx(
+            (d.C + 1.0) * T0 * dlnT, rel=1e-13, abs=1e-12
+        )
+
+
+@pytest.mark.parametrize('kind, param, p, T', _ref_cases())
+def test_reference_response_is_linear(kind, param, p, T):
+    be = _ref_backend(kind, param)
+    _, _, _, d = _state_at(be, p, T)
+    rp = reference_response(d, T, 1.0, 0.0)
+    rT = reference_response(d, T, 0.0, 1.0)
+    rc = reference_response(d, T, 0.3, -0.7)
+    for i in range(3):
+        assert rc[i] == pytest.approx(
+            0.3 * rp[i] - 0.7 * rT[i], rel=1e-12, abs=1e-12
+        )
+
+
+def test_reference_response_zero_change():
+    be = _ideal(1.4)
+    _, _, _, d = _state_at(be, P0, T0)
+    assert reference_response(d, T0, 0.0, 0.0) == (0.0, 0.0, 0.0)
+
+
+def test_reference_response_pressure_alone_keeps_temperature():
+    """At fixed T, only the density changes, so dsigma = -B d ln rho."""
+    be, _, _, _, _ = _virial_setup(5.0e-5, 20.0e6)
+    _, _, _, d = _state_at(be, 20.0e6, T0)
+    dsigma, _, dlnrho = reference_response(d, T0, 1.0, 0.0)
+    assert dlnrho == pytest.approx(d.Z / d.Q, rel=1e-14)
+    assert dsigma == pytest.approx(-d.B * dlnrho, rel=1e-14)
+
+
+def test_reference_response_returns_floats():
+    be = _ideal(1.4)
+    _, _, _, d = _state_at(be, P0, T0)
+    out = reference_response(d, T0, 1.0, 0.0)
+    assert isinstance(out, tuple)
+    assert len(out) == 3
+    assert all(type(v) is float for v in out)

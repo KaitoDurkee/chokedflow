@@ -11,13 +11,15 @@ from collections.abc import Sequence
 
 from chokedflow.backends.protocol import NAN, Backend, FluidConstants
 from chokedflow.groups import Derived
-from chokedflow.inputs import StagnationInput
+from chokedflow.inputs import Meter, StagnationInput
 from chokedflow.options import SolverOptions
 from chokedflow.results import Result
+from chokedflow.solvers.meter import mass_flow, record_meter
 from chokedflow.solvers.sonic import (
     critical_flow_function,
     initial_guess,
     jacobian,
+    reference_response,
     solve_sonic,
     sonic_response,
 )
@@ -68,9 +70,9 @@ def sensitivities(
 
     """
     # solve for partial derivative of ln C* with respect to ln p0, at fixed T0
-    dlnrho0: float = d0.Z / d0.Q
-    dsigma0: float = -d0.B * dlnrho0
-    dh0_R: float = T0 * d0.Dd_H * dlnrho0
+    dsigma0: float
+    dh0_R: float
+    dsigma0, dh0_R, _ = reference_response(d0, T0, 1.0, 0.0)
     dlngstar: float
     status, dlngstar = sonic_response(J, d_star, T_s, dsigma0, dh0_R)
     if status != Status.OK:
@@ -78,9 +80,7 @@ def sensitivities(
     dlnCstar_dlnp0: float = 0.5 * dlngstar - 1.0
 
     # solve for partial derivative of ln C* with respect to ln T0, at fixed p0
-    dlnrho0 = -d0.B / d0.Q
-    dsigma0 = d0.C - d0.B * dlnrho0
-    dh0_R = T0 * (d0.H - d0.Dt_H + d0.Dd_H * dlnrho0)
+    dsigma0, dh0_R, _ = reference_response(d0, T0, 0.0, 1.0)
     status, dlngstar = sonic_response(J, d_star, T_s, dsigma0, dh0_R)
     if status != Status.OK:
         return (NAN, NAN)
@@ -95,6 +95,8 @@ def run(
     inp: StagnationInput,
     opts: SolverOptions,
     guess: tuple[float, float] | None = None,
+    *,
+    meter: Meter | None = None,
 ) -> Result:
     """Solve for the sonic state and C* from stagnation inputs (p0, T0).
 
@@ -111,12 +113,13 @@ def run(
     4. Starting point: the logarithms of guess, or the ideal-gas estimate.
     5. Sonic Newton solve with T_s = T0.
     6. Throat properties: T*, rho*, p* = rho* R T* Z*,
-       a* = sqrt(W* R T* / M), G* = rho* M a*, and C*.
+       a* = sqrt(W* R T* / M), G* = rho* M a*, and C*; and
+       mdot = Cd A* G* if a meter is given.
     7. The same checks of the throat state (CheckLevel.BASIC and above);
        a throat that fails either is flagged but keeps its values and its
        sensitivities, and sat_margin_K holds the throat margin.
-    8. Sensitivities of ln C* to ln p0 and ln T0, if opts.sensitivities
-       is set.
+    8. Sensitivities of ln C* and ln mdot to ln p0 and ln T0, if
+       opts.sensitivities is set.
 
     Physical failures never raise. Inputs, mode, check level, and
     provenance are recorded on every result. Any solve failure leaves
@@ -133,6 +136,9 @@ def run(
         guess: Optional starting point (T*, rho*) in K and mol/m^3, such
             as the throat state of a neighboring solution. If None, the
             ideal-gas estimate is used.
+        meter: Meter geometry and discharge coefficient, keyword-only.
+            It does not affect the throat state or C* for stagnation inputs;
+            it sets mdot. If None, mdot is NaN.
 
     Returns:
         A Result. Status is OK; INVALID_INPUT for a bad p0, T0, or guess;
@@ -155,6 +161,7 @@ def run(
         backend_version=backend.version,
         fluid_id=backend.fluid_id,
     )
+    record_meter(res, meter)
 
     if not (0.0 < p0 < math.inf and 0.0 < T0 < math.inf):
         res.status = Status.INVALID_INPUT
@@ -236,6 +243,7 @@ def run(
     res.a_star = a_star  # m/s, throat frozen composition sound speed
     res.G_star = rho_star * c.M * a_star  # kg/(m^2-s), throat mass flux
     res.C_star = C_star  # dimensionless, critical flow function
+    res.mdot = mass_flow(res.G_star, meter)  # kg/s, actual mass flow rate
     res.status = Status.OK
 
     if basic:
@@ -252,5 +260,10 @@ def run(
         res.dlnCstar_dlnp0, res.dlnCstar_dlnT0 = sensitivities(
             d0, d, T0, J, T0
         )
+        res.dlnmdot_dlnp0 = res.dlnCstar_dlnp0 + 1.0
+        res.dlnmdot_dlnT0 = res.dlnCstar_dlnT0 - 0.5
+        res.dlnmdot_dlnCd = 1.0
+        res.dlnmdot_dlnd = 2.0
+        res.dlnmdot_dlnD = 0.0
 
     return res

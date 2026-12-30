@@ -14,6 +14,7 @@ Records are plain containers: nothing is validated on construction. Range
 checks are applied by the solvers according to the requested check level.
 """
 
+import math
 from dataclasses import dataclass
 from enum import IntEnum
 from typing import ClassVar
@@ -42,8 +43,8 @@ class StagnationInput:
 
     Use when the stagnation pressure and temperature are known directly, for
     example from a large plenum where the approach velocity is negligible.
-    The Meter geometry does not affect the sonic-state solve for this input
-    type.
+    The Meter does not affect the sonic-state solve for this input type; it
+    sets the mass flow.
 
     Attributes:
         p0: Stagnation pressure, Pa.
@@ -62,8 +63,9 @@ class StaticInput:
     """Upstream static state at the pressure tap (station 1).
 
     Use when the static pressure and static temperature are measured in the
-    upstream pipe. The approach velocity is solved for, so the Meter's beta
-    and discharge coefficient are used in the sonic-state solve.
+    upstream pipe. The approach velocity is solved for, so the Meter's
+    diameter ratio d / D and discharge coefficient are used in the
+    sonic-state solve.
 
     Attributes:
         p1: Static pressure at station 1, Pa.
@@ -102,22 +104,29 @@ class RecoveryInput:
 class Meter:
     """Flow meter geometry and discharge coefficient.
 
-    Describes the restriction (critical flow venturi, nozzle, or orifice), not
-    the flow. The defaults, beta = 0 and Cd = 1, give an ideal meter fed from
-    an infinite upstream area, for which the static and recovery modes
+    Describes the restriction (critical flow venturi, nozzle, or orifice),
+    not the flow. The defaults, D = inf and Cd = 1, give an ideal meter fed
+    from an infinite upstream area, for which the static and recovery modes
     reduce to the stagnation solve.
 
     Attributes:
-        beta: Diameter ratio d/D, where d is the geometric throat diameter
-            and D is the upstream internal pipe diameter at the pressure
-            tap. Dimensionless; expected 0 <= beta < 1.
+        d: Geometric throat diameter, m. Sets the throat area
+            A* = pi d^2 / 4 used for the mass flow.
+        D: Upstream internal pipe diameter at the pressure tap, m; inf for
+            an infinite upstream area.
         Cd: Discharge coefficient, the ratio of actual to ideal mass flow.
             A constant for now; a correlation or model may replace it later.
 
     """
 
-    beta: float = 0.0  # d/D; 0 = infinite upstream area
+    d: float  # m
+    D: float = math.inf  # m; inf = infinite upstream area
     Cd: float = 1.0  # actual / ideal mass flow
+
+    @property
+    def beta(self) -> float:
+        """Diameter ratio d / D (dimensionless); 0 when D is inf."""
+        return self.d / self.D
 
 
 @dataclass(frozen=True, slots=True)

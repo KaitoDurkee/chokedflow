@@ -1,4 +1,10 @@
-"""Tests for states.state_from_pT, which returns (status, rho, d, iterations).
+"""Tests for states.state_from_pT and states.state_from_hs.
+
+state_from_pT(backend, R, p, T, z, opts) returns (status, rho, d,
+iterations). state_from_hs(backend, h_R, sigma, z, x0, opts) returns
+(status, T, rho, d, iterations): the state with enthalpy h = R h_R and
+entropy s = R sigma, by Newton iteration in (ln T, ln rho) from x0. It is
+used for the stagnation state of the static and recovery modes.
 
 Uses the ideal-gas backend (exact, zero iterations), a constant-virial toy
 backend (non-ideal, closed-form answer), a failing backend (status
@@ -13,7 +19,7 @@ import pytest
 from chokedflow.backends.ideal import R_UNIVERSAL, IdealGasBackend
 from chokedflow.groups import derived
 from chokedflow.options import SolverOptions
-from chokedflow.states import state_from_pT
+from chokedflow.states import state_from_hs, state_from_pT
 from chokedflow.status import Status
 from toy_backends import FailingBackend, NaNGroupBackend, VirialBackend
 
@@ -258,3 +264,179 @@ def test_nan_group_never_ok(field):
         NaNGroupBackend(field), R, 1.0e6, T_REF, PURE, OPTS
     )
     assert status != Status.OK
+
+
+# ---------------------------------------------------------------------------
+# state_from_hs: (T, rho) from h / R and s / R, by Newton in (ln T, ln rho)
+# ---------------------------------------------------------------------------
+
+HS_STATES = [(300.0, 2.0e6), (250.0, 3.0e6), (320.0, 1.0e6)]  # (T, p)
+
+
+def _hs_at(backend, T, rho):
+    _, Lr, L0 = backend.eval_groups(T, rho, PURE)
+    d = derived(Lr, L0, T, rho)
+    return T * d.H, d.S
+
+
+def _hs_case(be, T, p, shift=(0.03, -0.08)):
+    """Target (h/R, s/R) at the exact state, and a start displaced from it."""
+    _, rho, _, _ = state_from_pT(be, R, p, T, PURE, OPTS)
+    h_R, sigma = _hs_at(be, T, rho)
+    x0 = (math.log(T) + shift[0], math.log(rho) + shift[1])
+    return rho, h_R, sigma, x0
+
+
+@pytest.mark.parametrize('T, p', HS_STATES)
+def test_hs_ideal_round_trip(ideal, T, p):
+    rho, h_R, sigma, x0 = _hs_case(ideal, T, p)
+    status, T_out, rho_out, d, n = state_from_hs(
+        ideal, h_R, sigma, PURE, x0, OPTS
+    )
+    assert status == Status.OK
+    assert T_out == pytest.approx(T, rel=1e-12)
+    assert rho_out == pytest.approx(rho, rel=1e-11)
+    assert 1 <= n <= 6
+
+
+@pytest.mark.parametrize('T, p', HS_STATES)
+@pytest.mark.parametrize('B', [5.0e-5, -1.0e-4])
+def test_hs_virial_round_trip(B, T, p):
+    be = VirialBackend(B)
+    rho, h_R, sigma, x0 = _hs_case(be, T, p)
+    status, T_out, rho_out, d, n = state_from_hs(
+        be, h_R, sigma, PURE, x0, OPTS
+    )
+    assert status == Status.OK
+    assert T_out == pytest.approx(T, rel=1e-12)
+    assert rho_out == pytest.approx(rho, rel=1e-11)
+
+
+@pytest.mark.parametrize('T, p', HS_STATES)
+@pytest.mark.parametrize('B', [5.0e-5, -1.0e-4])
+def test_hs_converges_quadratically(B, T, p):
+    """Exact Jacobian: few steps from a start a few percent away."""
+    be = VirialBackend(B)
+    _, h_R, sigma, x0 = _hs_case(be, T, p)
+    status, _, _, _, n = state_from_hs(be, h_R, sigma, PURE, x0, OPTS)
+    assert status == Status.OK
+    assert 1 <= n <= 5
+
+
+def test_hs_returned_derived_belongs_to_returned_state():
+    be = VirialBackend(5.0e-5)
+    _, h_R, sigma, x0 = _hs_case(be, 300.0, 8.0e6)
+    _, T, rho, d, _ = state_from_hs(be, h_R, sigma, PURE, x0, OPTS)
+    _, Lr, L0 = be.eval_groups(T, rho, PURE)
+    assert d == derived(Lr, L0, T, rho)
+    assert T * d.H == pytest.approx(h_R, rel=1e-12)
+    assert d.S == pytest.approx(sigma, abs=1e-12)
+
+
+def test_hs_start_at_solution_takes_no_steps():
+    be = VirialBackend(5.0e-5)
+    rho, h_R, sigma, _ = _hs_case(be, 300.0, 8.0e6)
+    x0 = (math.log(300.0), math.log(rho))
+    status, _, _, _, n = state_from_hs(be, h_R, sigma, PURE, x0, OPTS)
+    assert status == Status.OK
+    assert n == 0
+
+
+def test_hs_step_limit_is_applied():
+    be = VirialBackend(5.0e-5)
+    _, h_R, sigma, x0 = _hs_case(be, 300.0, 8.0e6, shift=(0.2, -0.5))
+    opts = dataclasses.replace(OPTS, max_step=0.01, max_iter=500)
+    status, _, _, _, n = state_from_hs(be, h_R, sigma, PURE, x0, opts)
+    assert status == Status.OK
+    assert n >= 50  # the largest component, 0.5, needs at least 50 steps
+
+
+def test_hs_not_converged():
+    be = VirialBackend(5.0e-5)
+    _, h_R, sigma, x0 = _hs_case(be, 300.0, 8.0e6, shift=(0.2, -0.5))
+    opts = dataclasses.replace(OPTS, max_iter=1)
+    status, T, rho, d, n = state_from_hs(be, h_R, sigma, PURE, x0, opts)
+    assert status == Status.NOT_CONVERGED
+    assert n == 1
+
+
+@pytest.mark.parametrize(
+    'h_R, sigma, x0',
+    [
+        (math.nan, 10.0, (5.7, 6.0)),
+        (math.inf, 10.0, (5.7, 6.0)),
+        (1000.0, math.nan, (5.7, 6.0)),
+        (1000.0, -math.inf, (5.7, 6.0)),
+        (1000.0, 10.0, (math.nan, 6.0)),
+        (1000.0, 10.0, (5.7, math.inf)),
+    ],
+)
+def test_hs_invalid_input(ideal, h_R, sigma, x0):
+    status, T, rho, d, n = state_from_hs(ideal, h_R, sigma, PURE, x0, OPTS)
+    assert status == Status.INVALID_INPUT
+    assert math.isnan(T)
+    assert math.isnan(rho)
+    assert all(math.isnan(v) for v in d)
+    assert n == 0
+
+
+def test_hs_negative_enthalpy_is_valid(ideal):
+    """h depends on the reference state, so h / R may be zero or negative."""
+    _, h_R, sigma, x0 = _hs_case(ideal, 300.0, 2.0e6)
+    offset = -2.0 * abs(h_R) - 1.0
+    shifted = _ShiftedBackend(ideal, offset)
+    status, T, _, _, _ = state_from_hs(
+        shifted, h_R + offset, sigma, PURE, x0, OPTS
+    )
+    assert status == Status.OK
+    assert T == pytest.approx(300.0, rel=1e-12)
+
+
+class _ShiftedBackend:
+    """Ideal gas with h shifted by a constant: h / R -> h / R + offset."""
+
+    def __init__(self, base, offset):
+        self._base = base
+        self._offset = offset
+
+    def eval_groups(self, T, rho, z):
+        status, Lr, L0 = self._base.eval_groups(T, rho, z)
+        # alpha0 += offset * tau changes h / (R T) by offset / T, and leaves
+        # every other property unchanged
+        return status, Lr, L0._replace(i10=L0.i10 + self._offset / T)
+
+
+def test_hs_backend_error_propagates():
+    status, T, rho, d, _ = state_from_hs(
+        FailingBackend(), 1000.0, 10.0, PURE, (5.7, 6.0), OPTS
+    )
+    assert status == Status.BACKEND_ERROR
+    assert math.isnan(T)
+    assert math.isnan(rho)
+    assert all(math.isnan(v) for v in d)
+
+
+@pytest.mark.parametrize(
+    'fluid_id, cp_name, T, p',
+    [
+        ('methane', 'Methane', 301.0, 10.15e6),
+        ('nitrogen', 'Nitrogen', 300.0, 5.0e6),
+        ('carbon_dioxide', 'CarbonDioxide', 320.0, 3.0e6),
+    ],
+)
+def test_hs_coolprop_matches_flash(fluid_id, cp_name, T, p):
+    import CoolProp.CoolProp as CP
+
+    be = _coolprop(fluid_id)
+    R_eos = be.constants().R
+    _, rho, _, _ = state_from_pT(be, R_eos, p, T, PURE, OPTS)
+    h_R, sigma = _hs_at(be, T, rho)
+    x0 = (math.log(T) - 0.01, math.log(rho) - 0.03)
+    status, T_out, rho_out, _, _ = state_from_hs(
+        be, h_R, sigma, PURE, x0, OPTS
+    )
+    assert status == Status.OK
+    state = CP.AbstractState('HEOS', cp_name)
+    state.update(CP.HmolarSmolar_INPUTS, h_R * R_eos, sigma * R_eos)
+    assert T_out == pytest.approx(state.T(), rel=1e-9)
+    assert rho_out == pytest.approx(state.rhomolar(), rel=1e-9)

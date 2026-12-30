@@ -239,7 +239,13 @@ class SaturatingBackend:
     P_TRIPLE = 1.0e4
     P_CRIT = 1.0e7
 
-    def __init__(self, *, T_min: float = 0.0, fail: bool = False) -> None:
+    def __init__(
+        self,
+        *,
+        T_min: float = 0.0,
+        T_max: float = math.inf,
+        fail: bool = False,
+    ) -> None:
         self._ideal = IdealGasBackend('toy', M=0.028, gamma=1.4)
         self._fail = fail
         self._constants = self._ideal.constants()._replace(
@@ -248,6 +254,7 @@ class SaturatingBackend:
             T_triple=self.T_TRIPLE,
             p_triple=self.P_TRIPLE,
             T_min=T_min,
+            T_max=T_max,
         )
 
     @classmethod

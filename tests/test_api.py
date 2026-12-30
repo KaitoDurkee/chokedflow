@@ -14,9 +14,16 @@ import chokedflow
 from chokedflow.api import solve
 from chokedflow.backends.ideal import IdealGasBackend
 from chokedflow.fluid import Fluid
-from chokedflow.inputs import Mode, RecoveryInput, StagnationInput, StaticInput
+from chokedflow.inputs import (
+    Meter,
+    Mode,
+    RecoveryInput,
+    StagnationInput,
+    StaticInput,
+)
 from chokedflow.options import SolverOptions
 from chokedflow.results import Result
+from chokedflow.solvers import static
 from chokedflow.solvers.stagnation import run
 from chokedflow.status import CheckLevel, Status
 
@@ -152,6 +159,60 @@ def test_solve_result_fields():
     assert res.backend == 'ideal'
 
 
+METER = Meter(0.01, 0.02, 0.99)
+
+
+def test_solve_static_dispatches_to_static_run():
+    fluid = _n2()
+    inp = StaticInput(5.0e6, 300.0)
+    _same_result(
+        solve(fluid, inp, meter=METER),
+        static.run(fluid.backend, fluid.z, inp, SolverOptions(), meter=METER),
+    )
+
+
+def test_solve_static_result_fields():
+    res = solve(_n2(), StaticInput(5.0e6, 300.0), meter=METER)
+    assert res.ok
+    assert res.mode == Mode.STATIC
+    assert res.p0 > 5.0e6
+
+
+def test_solve_static_without_meter():
+    fluid = _n2()
+    inp = StaticInput(5.0e6, 300.0)
+    _same_result(
+        solve(fluid, inp),
+        static.run(fluid.backend, fluid.z, inp, SolverOptions()),
+    )
+
+
+def test_solve_static_passes_options_and_guess():
+    fluid = _n2()
+    inp = StaticInput(5.0e6, 300.0)
+    opts = SolverOptions(sensitivities=True)
+    first = solve(fluid, inp, opts, meter=METER)
+    guess = (first.T_star, first.rho_star)
+    _same_result(
+        solve(fluid, inp, opts, guess, meter=METER),
+        static.run(fluid.backend, fluid.z, inp, opts, guess, meter=METER),
+    )
+
+
+def test_solve_stagnation_passes_meter():
+    fluid = _n2()
+    _same_result(
+        solve(fluid, INP, meter=METER),
+        run(fluid.backend, fluid.z, INP, SolverOptions(), meter=METER),
+    )
+    assert solve(fluid, INP, meter=METER).mdot > 0.0
+
+
+def test_solve_meter_is_keyword_only():
+    with pytest.raises(TypeError):
+        solve(_n2(), INP, None, None, METER)
+
+
 def test_solve_physical_failure_does_not_raise():
     res = solve(_n2(), StagnationInput(-1.0, 300.0))
     assert res.status == Status.INVALID_INPUT
@@ -160,7 +221,6 @@ def test_solve_physical_failure_does_not_raise():
 @pytest.mark.parametrize(
     'inp',
     [
-        StaticInput(5.0e6, 300.0),
         RecoveryInput(5.0e6, 300.0),
         (5.0e6, 300.0),
     ],

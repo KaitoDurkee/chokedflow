@@ -119,3 +119,69 @@ def test_record_is_a_copy():
     assert res.T_star == 250.0
     assert res.status == Status.OK
     assert res.to_record()['T_star'] == 250.0
+
+
+def test_field_names_and_order():
+    """The output schema: column names and order are public API."""
+    assert [f.name for f in dataclasses.fields(Result)] == [
+        'status',
+        'mode',
+        'd',
+        'D',
+        'beta',
+        'Cd',
+        'p0',
+        'T0',
+        'rho0',
+        'p1',
+        'T1',
+        'rho1',
+        'u1',
+        'T_star',
+        'rho_star',
+        'p_star',
+        'a_star',
+        'G_star',
+        'C_star',
+        'mdot',
+        'iterations',
+        'residual_norm',
+        'checks',
+        'sat_margin_K',
+        'dlnCstar_dlnp0',
+        'dlnCstar_dlnT0',
+        'dlnmdot_dlnp0',
+        'dlnmdot_dlnT0',
+        'dlnmdot_dlnp1',
+        'dlnmdot_dlnT1',
+        'dlnmdot_dlnCd',
+        'dlnmdot_dlnd',
+        'dlnmdot_dlnD',
+        'backend',
+        'backend_version',
+        'fluid_id',
+        'message',
+    ]
+
+
+def test_new_fields_default_to_nan():
+    res = Result()
+    for name in (
+        'p1',
+        'T1',
+        'rho1',
+        'u1',
+        'd',
+        'D',
+        'beta',
+        'Cd',
+        'mdot',
+        'dlnmdot_dlnp0',
+        'dlnmdot_dlnT0',
+        'dlnmdot_dlnp1',
+        'dlnmdot_dlnT1',
+        'dlnmdot_dlnCd',
+        'dlnmdot_dlnd',
+        'dlnmdot_dlnD',
+    ):
+        assert math.isnan(getattr(res, name)), name

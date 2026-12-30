@@ -29,7 +29,7 @@ import math
 import pytest
 
 from chokedflow.backends.ideal import IdealGasBackend
-from chokedflow.inputs import StagnationInput
+from chokedflow.inputs import Meter, StagnationInput
 from chokedflow.options import SolverOptions
 from chokedflow.solvers.sonic import initial_guess, jacobian, solve_sonic
 from chokedflow.solvers.stagnation import run, sensitivities
@@ -218,3 +218,108 @@ def test_run_throat_out_of_range_still_computed():
     assert res.status == Status.OUT_OF_RANGE
     assert abs(res.dlnCstar_dlnp0) < ABS_ZERO  # exactly ideal
     assert abs(res.dlnCstar_dlnT0) < ABS_ZERO
+
+
+# ---------------------------------------------------------------------------
+# Sensitivities of ln mdot for stagnation inputs
+# ---------------------------------------------------------------------------
+# mdot = Cd (pi d^2 / 4) C* p0 sqrt(M / (R T0)), and beta does not affect a
+# stagnation measurement, so the mdot coefficients follow from the C* ones:
+# p0: 1 + d ln C*/d ln p0; T0: -1/2 + d ln C*/d ln T0; Cd: 1; d: 2; D: 0.
+
+METER = Meter(0.01, 0.02, 0.99)
+MDOT_STAG = [
+    'dlnmdot_dlnp0',
+    'dlnmdot_dlnT0',
+    'dlnmdot_dlnCd',
+    'dlnmdot_dlnd',
+    'dlnmdot_dlnD',
+]
+
+
+@pytest.mark.parametrize('meter', [None, METER], ids=['no-meter', 'meter'])
+def test_run_mdot_sensitivities_from_c_star(meter):
+    res = run(
+        VirialBackend(5e-5),
+        PURE,
+        StagnationInput(2e7, 300.0),
+        OPTS_SENS,
+        meter=meter,
+    )
+    assert res.dlnmdot_dlnp0 == pytest.approx(
+        1.0 + res.dlnCstar_dlnp0, rel=1e-14
+    )
+    assert res.dlnmdot_dlnT0 == pytest.approx(
+        res.dlnCstar_dlnT0 - 0.5, rel=1e-14
+    )
+    assert res.dlnmdot_dlnCd == 1.0
+    assert res.dlnmdot_dlnd == 2.0
+    assert res.dlnmdot_dlnD == 0.0
+
+
+@pytest.mark.parametrize('B, p0', [(5e-5, 2e7), (-1e-4, 3e6)])
+def test_run_mdot_sensitivities_match_finite_differences(B, p0):
+    be = VirialBackend(B)
+    T0 = 300.0
+    tight = dataclasses.replace(OPTS, tol_F=1e-14, max_iter=100)
+    res = run(be, PURE, StagnationInput(p0, T0), OPTS_SENS, meter=METER)
+
+    def lnmdot(p, T):
+        r = run(be, PURE, StagnationInput(p, T), tight, meter=METER)
+        return math.log(r.mdot)
+
+    h = H_FD
+    fd_p = (lnmdot(p0 * math.exp(h), T0) - lnmdot(p0 * math.exp(-h), T0)) / (
+        2.0 * h
+    )
+    fd_T = (lnmdot(p0, T0 * math.exp(h)) - lnmdot(p0, T0 * math.exp(-h))) / (
+        2.0 * h
+    )
+    assert res.dlnmdot_dlnp0 == pytest.approx(fd_p, abs=ABS_FD)
+    assert res.dlnmdot_dlnT0 == pytest.approx(fd_T, abs=ABS_FD)
+
+
+def test_run_ideal_mdot_sensitivities_exact():
+    """Ideal gas: mdot is proportional to p0 / sqrt(T0)."""
+    from chokedflow.backends.ideal import IdealGasBackend
+
+    be = IdealGasBackend('nitrogen', M=0.028, gamma=1.4)
+    res = run(be, PURE, StagnationInput(5e6, 300.0), OPTS_SENS, meter=METER)
+    assert res.dlnmdot_dlnp0 == pytest.approx(1.0, abs=ABS_ZERO)
+    assert res.dlnmdot_dlnT0 == pytest.approx(-0.5, abs=ABS_ZERO)
+
+
+def test_run_static_only_sensitivities_stay_nan():
+    res = run(
+        VirialBackend(5e-5),
+        PURE,
+        StagnationInput(2e7, 300.0),
+        OPTS_SENS,
+        meter=METER,
+    )
+    assert math.isnan(res.dlnmdot_dlnp1)
+    assert math.isnan(res.dlnmdot_dlnT1)
+
+
+def test_run_mdot_sensitivities_nan_when_not_requested():
+    res = run(
+        VirialBackend(5e-5),
+        PURE,
+        StagnationInput(2e7, 300.0),
+        OPTS,
+        meter=METER,
+    )
+    for name in MDOT_STAG:
+        assert math.isnan(getattr(res, name)), name
+
+
+def test_run_mdot_sensitivities_nan_on_failure():
+    res = run(
+        FailingBackend(),
+        PURE,
+        StagnationInput(4e6, 290.0),
+        OPTS_SENS,
+        meter=METER,
+    )
+    for name in MDOT_STAG:
+        assert math.isnan(getattr(res, name)), name

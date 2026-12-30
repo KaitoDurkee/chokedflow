@@ -1,4 +1,4 @@
-"""Opt-in validity checks, applied by the solvers per SolverOptions.checks.
+"""Validity checks, applied by the solvers per SolverOptions.checks.
 
 These answer whether a state is physically sensible: within the equation
 of state's limits, single-phase, and consistent with an independent
@@ -6,7 +6,8 @@ calculation. They are separate from the crash guards at the entry of
 kernel functions, which always run.
 
 Each check returns a Status, and a margin where one is meaningful. None of
-them raise.
+them raise. check_state combines the EOS range and saturation checks of one
+state, as the solvers apply them at CheckLevel.BASIC (the default).
 """
 
 from collections.abc import Sequence
