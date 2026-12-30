@@ -57,7 +57,7 @@ def sensitivities(
     and A* = pi d^2 / 4, d ln mdot / d ln Cd = 1 + d ln G*/d ln q,
     d ln mdot / d ln d = 2 + 2 d ln G*/d ln q, and
     d ln mdot / d ln D = -2 d ln G*/d ln q. With k = 0 (beta = 0),
-    d ln G*/d ln q is exactly 0. Because F2 = 0 at convergence, the
+    d ln G*/d ln q is exactly 0. Because F1 = 0 at convergence, the
     dependence of T_s = T1 on T1 does not contribute.
 
     Args:

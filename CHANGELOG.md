@@ -61,6 +61,12 @@ uses [Semantic Versioning](https://semver.org/).
   `solvers.sonic.critical_flow_function(R, p0, T0, g_star)`; and
   `solvers.sonic.reference_response`, which now returns
   `(dlnrho, dh_R, dsigma)`
+- The sonic-state residuals are ordered (energy, entropy) against the
+  unknowns (ln T, ln rho), so `solvers.sonic.residuals` returns the energy
+  residual first and `jacobian` returns the energy row first;
+  `states.state_from_hs` uses the same order. Results are unchanged to
+  rounding (the last bit of a few sensitivities), since the Newton step
+  does not depend on the order of the equations
 
 ### Fixed
 

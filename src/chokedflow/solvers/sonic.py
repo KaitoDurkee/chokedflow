@@ -3,8 +3,8 @@
 The throat state of an isentropic, choked flow is found by solving two
 equations in x = (ln T*, ln rho*), with rho the molar density:
 
-    F1 = s/R - s_ref/R                     = 0   (isentropic)
-    F2 = (T E - k g / 2 - h_ref/R) / T_s   = 0   (energy, u = a at the throat)
+    F1 = (T E - k g / 2 - h_ref/R) / T_s   = 0   (energy, u = a at the throat)
+    F2 = s/R - s_ref/R                     = 0   (isentropic)
 
 where E = h/(R T) + M a^2 / (2 R T), so that T E = (h + M a^2 / 2) / R, and
 g = rho^2 T W, so that rho^2 a^2 = g R / M. The reference state is the
@@ -12,7 +12,7 @@ stagnation state for stagnation inputs, or the upstream static state
 (station 1) for static inputs. k = (Cd beta^2 / rho1)^2 makes k g / 2 the
 approach kinetic energy per unit R, from continuity with the actual mass
 flow; k = 0 for stagnation inputs. T_s is a fixed scaling temperature that
-makes F2 dimensionless.
+makes F1 dimensionless.
 
 The Jacobian is analytic, built from the Helmholtz groups, and the system is
 solved by damped Newton iteration, from an ideal-gas starting estimate
@@ -71,15 +71,18 @@ def residuals(
 ) -> tuple[float, float]:
     """Evaluate the sonic-state residuals at one candidate state.
 
-        F1 = S - sigma_ref
-        F2 = (T E - k g / 2 - h_ref/R) / T_s
+        F1 = (T E - k g / 2 - h_ref/R) / T_s
+        F2 = S - sigma_ref
 
     The reference state is the stagnation state for stagnation inputs
     (k = 0), or the upstream static state for static inputs (k > 0). F1 is
-    zero on the reference isentrope. F2 is zero when the static enthalpy
-    plus the kinetic energy at sonic velocity equals the reference enthalpy
-    plus the approach kinetic energy, k g / 2 per unit R, which uses the
-    actual mass flow.
+    zero when the static enthalpy plus the kinetic energy at sonic velocity
+    equals the reference enthalpy plus the approach kinetic energy,
+    k g / 2 per unit R, which uses the actual mass flow. F2 is zero on the
+    reference isentrope. The energy equation comes first because it fixes
+    mainly the temperature (for an ideal gas it does not depend on density
+    at all) and the entropy equation then fixes the density, so with the
+    unknowns ordered (ln T, ln rho) the Jacobian is led by its diagonal.
 
     Args:
         d: Derived quantities at the candidate state.
@@ -95,7 +98,7 @@ def residuals(
         (F1, F2), both dimensionless.
 
     """
-    return (d.S - sigma_ref, (T * d.E - 0.5 * k * d.g - h_ref_R) / T_s)
+    return ((T * d.E - 0.5 * k * d.g - h_ref_R) / T_s, d.S - sigma_ref)
 
 
 def jacobian(
@@ -107,12 +110,12 @@ def jacobian(
 ) -> tuple[float, float, float, float]:
     """Analytic Jacobian of the residuals with respect to (ln T, ln rho).
 
-        J11 = dF1/d ln T   = C               (c_v / R)
-        J12 = dF1/d ln rho = -B              (Maxwell relation)
-        J21 = dF2/d ln T   = (T (E - D_tau E) + k D_tau g / 2) / T_s
-        J22 = dF2/d ln rho = (T D_delta E - k D_delta g / 2) / T_s
+        J11 = dF1/d ln T   = (T (E - D_tau E) + k D_tau g / 2) / T_s
+        J12 = dF1/d ln rho = (T D_delta E - k D_delta g / 2) / T_s
+        J21 = dF2/d ln T   = C               (c_v / R)
+        J22 = dF2/d ln rho = -B              (Maxwell relation)
 
-    The E term in J21 comes from differentiating the explicit factor T;
+    The E term in J11 comes from differentiating the explicit factor T;
     the minus sign on D_tau E, and the plus sign on the k term, arise
     because D_tau = d/d ln(1/T).
 
@@ -131,10 +134,10 @@ def jacobian(
     T_ratio: float = T / T_s
     g_deriv_factor: float = 0.5 * k / T_s
     return (
-        d.C,
-        -d.B,
         T_ratio * (d.E - d.Dt_E) + g_deriv_factor * d.Dt_g,
         T_ratio * d.Dd_E - g_deriv_factor * d.Dd_g,
+        d.C,
+        -d.B,
     )
 
 
@@ -151,8 +154,8 @@ def solve_sonic(
 ) -> tuple[Status, tuple[float, float], Derived, int, float]:
     """Solve for the sonic state by damped Newton iteration.
 
-    Solves F1 = S - sigma_ref = 0 and
-    F2 = (T E - k g / 2 - h_ref/R) / T_s = 0 for
+    Solves F1 = (T E - k g / 2 - h_ref/R) / T_s = 0 and
+    F2 = S - sigma_ref = 0 for
     x = (ln T*, ln rho*), using the analytic Jacobian. Each Newton step is
     found with solve_2x2 and scaled by limit_step so that no component
     exceeds opts.max_step, preserving the step direction.
@@ -167,7 +170,7 @@ def solve_sonic(
         h_ref_R: Enthalpy of the reference state divided by R, K.
         sigma_ref: Entropy of the reference state, s/R (dimensionless).
         z: Mole fractions, passed through to the backend.
-        T_s: Scaling temperature for F2, K (T0 for stagnation inputs, T1
+        T_s: Scaling temperature for F1, K (T0 for stagnation inputs, T1
             for static inputs).
         x0: Starting point (ln T, ln rho), e.g. from initial_guess or a
             neighboring solution.
@@ -263,7 +266,7 @@ def sonic_response(
     function theorem. With x = (ln T*, ln rho*) and parameters h_ref/R,
     sigma_ref, and ln k, the residuals F(x) = 0 give
 
-        J dx = (dsigma, (dh_R + k g* dlnk / 2) / T_s)
+        J dx = ((dh_R + k g* dlnk / 2) / T_s, dsigma)
         d ln g* = (-D_tau g* d ln T* + D_delta g* d ln rho*) / g*
 
     J is the Jacobian at the converged state, so no further equation of
@@ -293,7 +296,7 @@ def sonic_response(
     du: float  # d ln T*
     dv: float  # d ln rho*
     status, du, dv = solve_2x2(
-        *J, dsigma, (dh_R + 0.5 * k * d_star.g * dlnk) / T_s
+        *J, (dh_R + 0.5 * k * d_star.g * dlnk) / T_s, dsigma
     )
     if status != Status.OK:
         return (status, NAN)

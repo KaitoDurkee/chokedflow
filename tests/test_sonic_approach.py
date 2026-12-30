@@ -119,14 +119,14 @@ def test_residuals_and_jacobian_default_k_is_zero():
 
 
 def test_residuals_k_term_is_half_k_g():
-    """F2 changes by exactly -(k / 2) g / T_s when k is switched on."""
+    """F1 changes by exactly -(k / 2) g / T_s when k is switched on."""
     be, rho0, h0_R, sigma0, W0 = _virial_setup(-1.0e-4, 3.0e6)
     d, T = _derived_at(be, initial_guess(T0, rho0, W0))
     k = (0.3 / rho0) ** 2
     F1a, F2a = residuals(d, T, h0_R, sigma0, T0)
     F1b, F2b = residuals(d, T, h0_R, sigma0, T0, k=k)
-    assert F1b == F1a
-    assert F2b - F2a == pytest.approx(-0.5 * k * d.g / T0, rel=1e-12)
+    assert F2b == F2a
+    assert F1b - F1a == pytest.approx(-0.5 * k * d.g / T0, rel=1e-12)
 
 
 @pytest.mark.parametrize('q', QS)

@@ -52,7 +52,7 @@ def sensitivities(
     where du = d ln T* and dv = d ln rho*. The first three lines are the
     response of the stagnation state at fixed T0 or p0; the fourth solves
     for the response of the sonic state; the last two follow from
-    C* = R sqrt(g* T0) / p0. Because F2 = 0 at convergence, the dependence
+    C* = R sqrt(g* T0) / p0. Because F1 = 0 at convergence, the dependence
     of T_s on T0 does not contribute.
 
     Args:
