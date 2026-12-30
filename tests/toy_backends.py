@@ -286,3 +286,45 @@ class SaturatingBackend:
         if p < self.P_TRIPLE:
             return (Status.OUT_OF_RANGE, NAN)
         return (Status.OK, self.T_sat(p))
+
+
+class CriticalPointBackend:
+    """Ideal gas that reports a finite critical point and no saturation.
+
+    The properties are exactly ideal everywhere (so the throat state is
+    known in closed form), and saturation_temperature always reports
+    NO_SATURATION, so only the compressed-liquid check can flag a state.
+    With checks off, a state flagged as compressed liquid still solves
+    exactly.
+
+    Args:
+        T_c: Critical temperature, K.
+        p_c: Critical pressure, Pa.
+        gamma: Ratio of specific heats.
+    """
+
+    name = 'toy-critical'
+    version = '1'
+    fluid_id = 'toy'
+
+    def __init__(self, *, T_c: float, p_c: float, gamma: float = 1.4) -> None:
+        self._ideal = IdealGasBackend('toy', M=0.028, gamma=gamma)
+        self._constants = self._ideal.constants()._replace(T_c=T_c, p_c=p_c)
+
+    def constants(self) -> FluidConstants:
+        return self._constants
+
+    def eval_groups(
+        self, T: float, rho: float, z: Sequence[float]
+    ) -> tuple[Status, ResidualGroups, IdealGroups]:
+        return self._ideal.eval_groups(T, rho, z)
+
+    def saturation_pressure(
+        self, T: float, z: Sequence[float]
+    ) -> tuple[Status, float]:
+        return (Status.NO_SATURATION, NAN)
+
+    def saturation_temperature(
+        self, p: float, z: Sequence[float]
+    ) -> tuple[Status, float]:
+        return (Status.NO_SATURATION, NAN)

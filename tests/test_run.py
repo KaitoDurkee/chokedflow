@@ -6,8 +6,9 @@ tested here:
 - Inputs (p0, T0), mode, check level and provenance are always recorded,
   whatever the outcome.
 - Non-finite or non-positive inputs give INVALID_INPUT at every check level.
-- With CheckLevel.BASIC, the stagnation and throat states are checked
-  against the EOS limits. A stagnation state out of range stops the solve;
+- With the EOS_RANGE flag (part of Checks.BASIC), the stagnation and
+  throat states are checked against the EOS limits. A stagnation state out
+  of range stops the solve;
   a throat state out of range is flagged OUT_OF_RANGE but its computed
   values are kept, because the equations were solved.
 - Any solve failure (stagnation density or sonic state) gives that status
@@ -47,7 +48,7 @@ from chokedflow.solvers.sonic import (
     solve_sonic,
 )
 from chokedflow.solvers.stagnation import run
-from chokedflow.status import CheckLevel, Status
+from chokedflow.status import Checks, Status
 from toy_backends import (
     FailingBackend,
     LimitedBackend,
@@ -59,8 +60,17 @@ PURE = (1.0,)
 R = R_UNIVERSAL
 M = 0.028
 OPTS = SolverOptions()
-OPTS_NONE = dataclasses.replace(OPTS, checks=CheckLevel.NONE)
-OPTS_BASIC = dataclasses.replace(OPTS, checks=CheckLevel.BASIC)
+OPTS_NONE = dataclasses.replace(OPTS, checks=Checks.NONE)
+# Presets and single flags; iterating Checks itself yields only single flags
+CHECK_SETTINGS = [
+    Checks.NONE,
+    Checks.EOS_RANGE,
+    Checks.COMPRESSED_LIQUID,
+    Checks.SATURATION,
+    Checks.BASIC,
+    Checks.FULL,
+]
+OPTS_BASIC = dataclasses.replace(OPTS, checks=Checks.BASIC)
 
 GAMMAS = [1.3, 1.4, 5.0 / 3.0]
 STATES = [(1.0e5, 300.0), (5.0e6, 300.0), (2.0e7, 800.0)]
@@ -160,7 +170,7 @@ def test_inputs_and_mode_recorded():
     assert res.mode == Mode.STAGNATION
 
 
-@pytest.mark.parametrize('level', list(CheckLevel))
+@pytest.mark.parametrize('level', CHECK_SETTINGS)
 def test_check_level_recorded(level):
     opts = dataclasses.replace(OPTS, checks=level)
     res = run(_ideal(1.4), StagnationInput(4.0e6, 290.0), PURE, opts)
@@ -324,7 +334,7 @@ def test_invalid_guess(guess):
 BAD = [0.0, -1.0, math.nan, math.inf]
 
 
-@pytest.mark.parametrize('level', list(CheckLevel))
+@pytest.mark.parametrize('level', CHECK_SETTINGS)
 @pytest.mark.parametrize('bad', BAD)
 def test_invalid_pressure(level, bad):
     opts = dataclasses.replace(OPTS, checks=level)
@@ -333,7 +343,7 @@ def test_invalid_pressure(level, bad):
     assert res.iterations == 0
 
 
-@pytest.mark.parametrize('level', list(CheckLevel))
+@pytest.mark.parametrize('level', CHECK_SETTINGS)
 @pytest.mark.parametrize('bad', BAD)
 def test_invalid_temperature(level, bad):
     opts = dataclasses.replace(OPTS, checks=level)
@@ -400,7 +410,7 @@ def test_in_range_passes_basic():
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize('level', list(CheckLevel))
+@pytest.mark.parametrize('level', CHECK_SETTINGS)
 def test_backend_error(level):
     opts = dataclasses.replace(OPTS, checks=level)
     res = run(FailingBackend(), StagnationInput(4.0e6, 290.0), PURE, opts)

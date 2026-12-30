@@ -34,11 +34,11 @@ from chokedflow.options import SolverOptions
 from chokedflow.solvers.sonic import initial_guess, jacobian, solve_sonic
 from chokedflow.solvers.stagnation import run, sensitivities
 from chokedflow.states import state_from_pT
-from chokedflow.status import CheckLevel, Status
+from chokedflow.status import Checks, Status
 from toy_backends import FailingBackend, LimitedBackend, VirialBackend
 
 PURE = (1.0,)
-OPTS = SolverOptions(checks=CheckLevel.NONE)
+OPTS = SolverOptions(checks=Checks.NONE)
 OPTS_SENS = dataclasses.replace(OPTS, sensitivities=True)
 
 H_FD = 1e-4  # central-difference step in ln p0 and ln T0
@@ -213,7 +213,7 @@ def test_run_failure_leaves_nan():
 
 def test_run_throat_out_of_range_still_computed():
     """T0 = 220 K puts T* = 183.3 K below LimitedBackend's T_min = 200 K."""
-    opts = dataclasses.replace(OPTS_SENS, checks=CheckLevel.BASIC)
+    opts = dataclasses.replace(OPTS_SENS, checks=Checks.BASIC)
     res = run(LimitedBackend(), StagnationInput(1e6, 220.0), PURE, opts)
     assert res.status == Status.OUT_OF_RANGE
     assert abs(res.dlnCstar_dlnp0) < ABS_ZERO  # exactly ideal

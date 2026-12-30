@@ -25,7 +25,7 @@ from chokedflow.options import SolverOptions
 from chokedflow.results import Result
 from chokedflow.solvers import static
 from chokedflow.solvers.stagnation import run
-from chokedflow.status import CheckLevel, Status
+from chokedflow.status import Checks, Status
 
 IDEAL_KW = {'M': 0.028, 'gamma': 1.4}
 INP = StagnationInput(5.0e6, 300.0)
@@ -136,8 +136,8 @@ def test_solve_default_options():
 
 
 def test_solve_passes_options():
-    opts = SolverOptions(checks=CheckLevel.NONE)
-    assert solve(_n2(), INP, opts).checks == CheckLevel.NONE
+    opts = SolverOptions(checks=Checks.NONE)
+    assert solve(_n2(), INP, opts).checks == Checks.NONE
 
 
 def test_solve_passes_guess():
@@ -244,7 +244,7 @@ def test_solve_unsupported_input(inp):
         'SolverOptions',
         'Result',
         'Status',
-        'CheckLevel',
+        'Checks',
         'Mode',
     ],
 )
