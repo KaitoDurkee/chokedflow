@@ -72,16 +72,16 @@ def sensitivities(
     # solve for partial derivative of ln C* with respect to ln p0, at fixed T0
     dsigma0: float
     dh0_R: float
-    dsigma0, dh0_R, _ = reference_response(d0, T0, 1.0, 0.0)
+    _, dh0_R, dsigma0 = reference_response(d0, T0, 1.0, 0.0)
     dlngstar: float
-    status, dlngstar = sonic_response(J, d_star, T_s, dsigma0, dh0_R)
+    status, dlngstar = sonic_response(J, d_star, T_s, dh0_R, dsigma0)
     if status != Status.OK:
         return (NAN, NAN)
     dlnCstar_dlnp0: float = 0.5 * dlngstar - 1.0
 
     # solve for partial derivative of ln C* with respect to ln T0, at fixed p0
-    dsigma0, dh0_R, _ = reference_response(d0, T0, 0.0, 1.0)
-    status, dlngstar = sonic_response(J, d_star, T_s, dsigma0, dh0_R)
+    _, dh0_R, dsigma0 = reference_response(d0, T0, 0.0, 1.0)
+    status, dlngstar = sonic_response(J, d_star, T_s, dh0_R, dsigma0)
     if status != Status.OK:
         return (NAN, NAN)
     dlnCstar_dlnT0: float = 0.5 * dlngstar + 0.5
@@ -91,8 +91,8 @@ def sensitivities(
 
 def run(
     backend: Backend,
-    z: Sequence[float],
     inp: StagnationInput,
+    z: Sequence[float],
     opts: SolverOptions,
     guess: tuple[float, float] | None = None,
     *,
@@ -129,8 +129,8 @@ def run(
 
     Args:
         backend: Property backend.
-        z: Mole fractions, passed through to the backend.
         inp: Stagnation pressure p0 (Pa) and temperature T0 (K).
+        z: Mole fractions, passed through to the backend.
         opts: Solver options: tolerances, iteration and step limits,
             check level, and whether to compute sensitivities.
         guess: Optional starting point (T*, rho*) in K and mol/m^3, such
@@ -188,7 +188,7 @@ def run(
         margin: float  # K
         note: str
         status, margin, note = check_state(
-            backend, z, p0, T0, 'stagnation', 'p0', 'T0'
+            backend, p0, T0, z, 'stagnation', 'p0', 'T0'
         )
         res.sat_margin_K = margin
         if status != Status.OK:
@@ -218,7 +218,7 @@ def run(
         x0 = initial_guess(T0, rho0, d0.W)
 
     # Calculate throat static state (T*, rho*, p*)
-    status, x, d, n, Fn = solve_sonic(backend, z, sigma0, h0_R, T0, x0, opts)
+    status, x, d, n, Fn = solve_sonic(backend, h0_R, sigma0, z, T0, x0, opts)
     res.iterations = n
     res.residual_norm = Fn
     if status != Status.OK:
@@ -233,7 +233,7 @@ def run(
     rho_star: float = math.exp(x[1])  # mol/m^3
     p_star: float = rho_star * c.R * T_star * d.Z  # Pa
     a_star: float = math.sqrt(d.W * c.R * T_star / c.M)  # m/s
-    C_star: float = critical_flow_function(c.R, d.g, T0, p0)  # dimensionless
+    C_star: float = critical_flow_function(c.R, p0, T0, d.g)  # dimensionless
 
     # Save results
     res.rho0 = rho0  # mol/m^3, stagnation density
@@ -248,7 +248,7 @@ def run(
 
     if basic:
         status, margin, note = check_state(
-            backend, z, p_star, T_star, 'throat', 'p*', 'T*'
+            backend, p_star, T_star, z, 'throat', 'p*', 'T*'
         )
         res.sat_margin_K = margin
         if status != Status.OK:

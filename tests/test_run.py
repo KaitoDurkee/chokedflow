@@ -1,6 +1,6 @@
 """Tests for stagnation.run, the full stagnation-input pipeline.
 
-run(backend, z, inp, opts, guess=None, *, meter=None) -> Result. Contract
+run(backend, inp, z, opts, guess=None, *, meter=None) -> Result. Contract
 tested here:
 
 - Inputs (p0, T0), mode, check level and provenance are always recorded,
@@ -127,7 +127,7 @@ def _assert_failed(res, status=None):
 @pytest.mark.parametrize('gamma', GAMMAS)
 @pytest.mark.parametrize('p0, T0', STATES)
 def test_ideal_state_closed_form(gamma, p0, T0):
-    res = run(_ideal(gamma), PURE, StagnationInput(p0, T0), OPTS)
+    res = run(_ideal(gamma), StagnationInput(p0, T0), PURE, OPTS)
     assert res.status == Status.OK
     for name, expected in _closed_form(gamma, p0, T0).items():
         assert getattr(res, name) == pytest.approx(expected, rel=REL), name
@@ -136,14 +136,14 @@ def test_ideal_state_closed_form(gamma, p0, T0):
 @pytest.mark.parametrize('gamma', GAMMAS)
 def test_ideal_converges_without_steps(gamma):
     """The ideal-gas initial guess is the exact solution."""
-    res = run(_ideal(gamma), PURE, StagnationInput(5.0e6, 300.0), OPTS)
+    res = run(_ideal(gamma), StagnationInput(5.0e6, 300.0), PURE, OPTS)
     assert res.status == Status.OK
     assert res.iterations == 0
     assert res.residual_norm < OPTS.tol_F
 
 
 def test_result_type_and_ok():
-    res = run(_ideal(1.4), PURE, StagnationInput(5.0e6, 300.0), OPTS)
+    res = run(_ideal(1.4), StagnationInput(5.0e6, 300.0), PURE, OPTS)
     assert isinstance(res, Result)
     assert res.ok
 
@@ -154,7 +154,7 @@ def test_result_type_and_ok():
 
 
 def test_inputs_and_mode_recorded():
-    res = run(_ideal(1.4), PURE, StagnationInput(4.0e6, 290.0), OPTS)
+    res = run(_ideal(1.4), StagnationInput(4.0e6, 290.0), PURE, OPTS)
     assert res.p0 == 4.0e6
     assert res.T0 == 290.0
     assert res.mode == Mode.STAGNATION
@@ -163,13 +163,13 @@ def test_inputs_and_mode_recorded():
 @pytest.mark.parametrize('level', list(CheckLevel))
 def test_check_level_recorded(level):
     opts = dataclasses.replace(OPTS, checks=level)
-    res = run(_ideal(1.4), PURE, StagnationInput(4.0e6, 290.0), opts)
+    res = run(_ideal(1.4), StagnationInput(4.0e6, 290.0), PURE, opts)
     assert res.checks == level
 
 
 def test_provenance_recorded():
     be = _ideal(1.4)
-    res = run(be, PURE, StagnationInput(4.0e6, 290.0), OPTS)
+    res = run(be, StagnationInput(4.0e6, 290.0), PURE, OPTS)
     assert res.backend == be.name
     assert res.backend_version == be.version
     assert res.fluid_id == 'nitrogen'
@@ -177,7 +177,7 @@ def test_provenance_recorded():
 
 def test_inputs_and_provenance_recorded_on_failure():
     be = FailingBackend()
-    res = run(be, PURE, StagnationInput(4.0e6, 290.0), OPTS)
+    res = run(be, StagnationInput(4.0e6, 290.0), PURE, OPTS)
     assert not res.ok
     assert (res.p0, res.T0) == (4.0e6, 290.0)
     assert res.mode == Mode.STAGNATION
@@ -188,7 +188,7 @@ def test_inputs_and_provenance_recorded_on_failure():
 
 def test_not_yet_computed_fields_stay_nan():
     """Saturation margin and sensitivities are not computed by default."""
-    res = run(_ideal(1.4), PURE, StagnationInput(4.0e6, 290.0), OPTS)
+    res = run(_ideal(1.4), StagnationInput(4.0e6, 290.0), PURE, OPTS)
     assert math.isnan(res.sat_margin_K)
     assert math.isnan(res.dlnCstar_dlnp0)
     assert math.isnan(res.dlnCstar_dlnT0)
@@ -206,7 +206,7 @@ def _pipeline(be, p0, T0):
     assert status == Status.OK
     d0 = derived(Lr, L0, T0, rho0)
     status, x, d, _, _ = solve_sonic(
-        be, PURE, d0.S, T0 * d0.H, T0, initial_guess(T0, rho0, d0.W), OPTS
+        be, T0 * d0.H, d0.S, PURE, T0, initial_guess(T0, rho0, d0.W), OPTS
     )
     assert status == Status.OK
     return rho0, math.exp(x[0]), math.exp(x[1]), d
@@ -215,14 +215,14 @@ def _pipeline(be, p0, T0):
 @pytest.mark.parametrize('B, p0', VIRIAL_CASES)
 def test_virial_matches_pipeline(B, p0):
     be = VirialBackend(B)
-    res = run(be, PURE, StagnationInput(p0, T0_VIRIAL), OPTS)
+    res = run(be, StagnationInput(p0, T0_VIRIAL), PURE, OPTS)
     assert res.status == Status.OK
     rho0, T, rho, d = _pipeline(be, p0, T0_VIRIAL)
     assert res.rho0 == pytest.approx(rho0, rel=1e-11)
     assert res.T_star == pytest.approx(T, rel=REL_PIPE)
     assert res.rho_star == pytest.approx(rho, rel=REL_PIPE)
     assert res.C_star == pytest.approx(
-        critical_flow_function(R, d.g, T0_VIRIAL, p0), rel=REL_PIPE
+        critical_flow_function(R, p0, T0_VIRIAL, d.g), rel=REL_PIPE
     )
 
 
@@ -235,7 +235,7 @@ def test_virial_throat_identities(B, p0):
     """
     gamma, M_toy = 1.3, 0.016  # VirialBackend defaults
     be = VirialBackend(B)
-    res = run(be, PURE, StagnationInput(p0, T0_VIRIAL), OPTS)
+    res = run(be, StagnationInput(p0, T0_VIRIAL), PURE, OPTS)
     T, rho = res.T_star, res.rho_star
     b = B * rho
     W = (1.0 + 2.0 * b) + (1.0 + b) ** 2 * (gamma - 1.0)
@@ -249,7 +249,7 @@ def test_virial_throat_identities(B, p0):
 def test_mass_flux_identity(B, p0):
     """G* = C* p0 sqrt(M / (R T0)): the NIST form of the ideal mass flux."""
     be = VirialBackend(B)
-    res = run(be, PURE, StagnationInput(p0, T0_VIRIAL), OPTS)
+    res = run(be, StagnationInput(p0, T0_VIRIAL), PURE, OPTS)
     M_toy = be.constants().M
     assert res.G_star == pytest.approx(
         res.C_star * p0 * math.sqrt(M_toy / (R * T0_VIRIAL)), rel=REL
@@ -259,7 +259,7 @@ def test_mass_flux_identity(B, p0):
 @pytest.mark.parametrize('B, p0', VIRIAL_CASES)
 def test_virial_takes_newton_steps(B, p0):
     be = VirialBackend(B)
-    res = run(be, PURE, StagnationInput(p0, T0_VIRIAL), OPTS)
+    res = run(be, StagnationInput(p0, T0_VIRIAL), PURE, OPTS)
     assert res.status == Status.OK
     assert 1 <= res.iterations <= 6
     assert res.residual_norm < OPTS.tol_F
@@ -273,8 +273,8 @@ def test_virial_takes_newton_steps(B, p0):
 def test_warm_start_from_previous_result():
     be = VirialBackend(5.0e-5)
     inp = StagnationInput(20.0e6, T0_VIRIAL)
-    cold = run(be, PURE, inp, OPTS)
-    warm = run(be, PURE, inp, OPTS, guess=(cold.T_star, cold.rho_star))
+    cold = run(be, inp, PURE, OPTS)
+    warm = run(be, inp, PURE, OPTS, guess=(cold.T_star, cold.rho_star))
     assert warm.status == Status.OK
     assert warm.iterations == 0
     assert warm.C_star == pytest.approx(cold.C_star, rel=1e-14)
@@ -282,10 +282,10 @@ def test_warm_start_from_previous_result():
 
 def test_warm_start_from_neighbor_saves_steps():
     be = VirialBackend(5.0e-5)
-    prev = run(be, PURE, StagnationInput(20.0e6, T0_VIRIAL), OPTS)
+    prev = run(be, StagnationInput(20.0e6, T0_VIRIAL), PURE, OPTS)
     inp = StagnationInput(20.2e6, T0_VIRIAL)
-    cold = run(be, PURE, inp, OPTS)
-    warm = run(be, PURE, inp, OPTS, guess=(prev.T_star, prev.rho_star))
+    cold = run(be, inp, PURE, OPTS)
+    warm = run(be, inp, PURE, OPTS, guess=(prev.T_star, prev.rho_star))
     assert warm.status == Status.OK
     assert warm.iterations < cold.iterations
     assert warm.C_star == pytest.approx(cold.C_star, rel=REL_PIPE)
@@ -296,7 +296,7 @@ def test_poor_guess_still_converges():
     inp = StagnationInput(5.0e6, 300.0)
     ref = _closed_form(1.4, 5.0e6, 300.0)
     res = run(
-        be, PURE, inp, OPTS, guess=(1.2 * ref['T_star'], 0.7 * ref['rho_star'])
+        be, inp, PURE, OPTS, guess=(1.2 * ref['T_star'], 0.7 * ref['rho_star'])
     )
     assert res.status == Status.OK
     assert res.iterations >= 1
@@ -313,7 +313,7 @@ def test_poor_guess_still_converges():
     ],
 )
 def test_invalid_guess(guess):
-    res = run(_ideal(1.4), PURE, StagnationInput(5.0e6, 300.0), OPTS, guess)
+    res = run(_ideal(1.4), StagnationInput(5.0e6, 300.0), PURE, OPTS, guess)
     _assert_failed(res, Status.INVALID_INPUT)
 
 
@@ -328,7 +328,7 @@ BAD = [0.0, -1.0, math.nan, math.inf]
 @pytest.mark.parametrize('bad', BAD)
 def test_invalid_pressure(level, bad):
     opts = dataclasses.replace(OPTS, checks=level)
-    res = run(_ideal(1.4), PURE, StagnationInput(bad, 300.0), opts)
+    res = run(_ideal(1.4), StagnationInput(bad, 300.0), PURE, opts)
     _assert_failed(res, Status.INVALID_INPUT)
     assert res.iterations == 0
 
@@ -337,7 +337,7 @@ def test_invalid_pressure(level, bad):
 @pytest.mark.parametrize('bad', BAD)
 def test_invalid_temperature(level, bad):
     opts = dataclasses.replace(OPTS, checks=level)
-    res = run(_ideal(1.4), PURE, StagnationInput(5.0e6, bad), opts)
+    res = run(_ideal(1.4), StagnationInput(5.0e6, bad), PURE, opts)
     _assert_failed(res, Status.INVALID_INPUT)
     assert res.iterations == 0
 
@@ -356,7 +356,7 @@ STAG_OUT = [
 
 @pytest.mark.parametrize('p0, T0', STAG_OUT)
 def test_stagnation_out_of_range_basic(p0, T0):
-    res = run(LimitedBackend(), PURE, StagnationInput(p0, T0), OPTS_BASIC)
+    res = run(LimitedBackend(), StagnationInput(p0, T0), PURE, OPTS_BASIC)
     _assert_failed(res, Status.OUT_OF_RANGE)
     assert res.iterations == 0
 
@@ -364,7 +364,7 @@ def test_stagnation_out_of_range_basic(p0, T0):
 @pytest.mark.parametrize('p0, T0', STAG_OUT)
 def test_stagnation_out_of_range_unchecked(p0, T0):
     """With checks off, the (exactly ideal) state solves normally."""
-    res = run(LimitedBackend(), PURE, StagnationInput(p0, T0), OPTS_NONE)
+    res = run(LimitedBackend(), StagnationInput(p0, T0), PURE, OPTS_NONE)
     assert res.status == Status.OK
     assert res.C_star == pytest.approx(
         _closed_form(1.4, p0, T0)['C_star'], rel=REL
@@ -374,7 +374,7 @@ def test_stagnation_out_of_range_unchecked(p0, T0):
 def test_throat_out_of_range_basic_keeps_values():
     """T0 = 220 K gives T* = 183.3 K, below T_min = 200 K."""
     res = run(
-        LimitedBackend(), PURE, StagnationInput(1.0e6, 220.0), OPTS_BASIC
+        LimitedBackend(), StagnationInput(1.0e6, 220.0), PURE, OPTS_BASIC
     )
     assert res.status == Status.OUT_OF_RANGE
     assert not res.ok
@@ -384,13 +384,13 @@ def test_throat_out_of_range_basic_keeps_values():
 
 
 def test_throat_out_of_range_unchecked():
-    res = run(LimitedBackend(), PURE, StagnationInput(1.0e6, 220.0), OPTS_NONE)
+    res = run(LimitedBackend(), StagnationInput(1.0e6, 220.0), PURE, OPTS_NONE)
     assert res.status == Status.OK
 
 
 def test_in_range_passes_basic():
     res = run(
-        LimitedBackend(), PURE, StagnationInput(1.0e6, 300.0), OPTS_BASIC
+        LimitedBackend(), StagnationInput(1.0e6, 300.0), PURE, OPTS_BASIC
     )
     assert res.status == Status.OK
 
@@ -403,7 +403,7 @@ def test_in_range_passes_basic():
 @pytest.mark.parametrize('level', list(CheckLevel))
 def test_backend_error(level):
     opts = dataclasses.replace(OPTS, checks=level)
-    res = run(FailingBackend(), PURE, StagnationInput(4.0e6, 290.0), opts)
+    res = run(FailingBackend(), StagnationInput(4.0e6, 290.0), PURE, opts)
     _assert_failed(res, Status.BACKEND_ERROR)
 
 
@@ -411,7 +411,7 @@ def test_stagnation_density_failure():
     """p0 above the virial spinodal: no stable stagnation density exists."""
     be = VirialBackend(-1.0e-4)
     p0 = 3.0 * be.p_max(T0_VIRIAL)
-    res = run(be, PURE, StagnationInput(p0, T0_VIRIAL), OPTS_NONE)
+    res = run(be, StagnationInput(p0, T0_VIRIAL), PURE, OPTS_NONE)
     _assert_failed(res, Status.MECHANICALLY_UNSTABLE)
 
 
@@ -423,7 +423,7 @@ def test_sonic_not_converged():
     """
     opts = dataclasses.replace(OPTS, max_iter=0)
     res = run(
-        _ideal(1.4), PURE, StagnationInput(5.0e6, 300.0), opts, (280.0, 1500.0)
+        _ideal(1.4), StagnationInput(5.0e6, 300.0), PURE, opts, (280.0, 1500.0)
     )
     _assert_failed(res, Status.NOT_CONVERGED)
     assert res.iterations == 0
@@ -433,7 +433,7 @@ def test_sonic_not_converged():
 @pytest.mark.parametrize('field', ['r02', 'i00', 'i10'])
 def test_nan_groups_never_ok(field):
     res = run(
-        NaNGroupBackend(field), PURE, StagnationInput(5.0e6, 300.0), OPTS
+        NaNGroupBackend(field), StagnationInput(5.0e6, 300.0), PURE, OPTS
     )
     _assert_failed(res)
 
@@ -444,7 +444,7 @@ def test_nan_groups_never_ok(field):
 
 
 def test_no_message_by_default():
-    res = run(_ideal(1.4), PURE, StagnationInput(5.0e6, 300.0), OPTS)
+    res = run(_ideal(1.4), StagnationInput(5.0e6, 300.0), PURE, OPTS)
     assert res.message == ''
 
 
@@ -454,42 +454,42 @@ def test_no_message_by_default():
 
 
 def _limited_basic(p0, T0):
-    return run(LimitedBackend(), PURE, StagnationInput(p0, T0), OPTS_BASIC)
+    return run(LimitedBackend(), StagnationInput(p0, T0), PURE, OPTS_BASIC)
 
 
 FAILURES = {
     'invalid p0': lambda: run(
-        _ideal(1.4), PURE, StagnationInput(-1.0, 300.0), OPTS
+        _ideal(1.4), StagnationInput(-1.0, 300.0), PURE, OPTS
     ),
     'invalid T0': lambda: run(
-        _ideal(1.4), PURE, StagnationInput(5.0e6, math.nan), OPTS
+        _ideal(1.4), StagnationInput(5.0e6, math.nan), PURE, OPTS
     ),
     'invalid guess': lambda: run(
-        _ideal(1.4), PURE, StagnationInput(5.0e6, 300.0), OPTS, (0.0, 1.0)
+        _ideal(1.4), StagnationInput(5.0e6, 300.0), PURE, OPTS, (0.0, 1.0)
     ),
     'stagnation out of range': lambda: _limited_basic(1.0e6, 450.0),
     'throat out of range': lambda: _limited_basic(1.0e6, 220.0),
     'backend error': lambda: run(
-        FailingBackend(), PURE, StagnationInput(4.0e6, 290.0), OPTS
+        FailingBackend(), StagnationInput(4.0e6, 290.0), PURE, OPTS
     ),
     'mechanically unstable': lambda: run(
         VirialBackend(-1.0e-4),
-        PURE,
         StagnationInput(3.0 * VirialBackend(-1.0e-4).p_max(300.0), 300.0),
+        PURE,
         OPTS_NONE,
     ),
     'not converged': lambda: run(
         _ideal(1.4),
-        PURE,
         StagnationInput(5.0e6, 300.0),
+        PURE,
         dataclasses.replace(OPTS, max_iter=0),
         (280.0, 1500.0),
     ),
     'nan group r02': lambda: run(
-        NaNGroupBackend('r02'), PURE, StagnationInput(5.0e6, 300.0), OPTS
+        NaNGroupBackend('r02'), StagnationInput(5.0e6, 300.0), PURE, OPTS
     ),
     'nan group i00': lambda: run(
-        NaNGroupBackend('i00'), PURE, StagnationInput(5.0e6, 300.0), OPTS
+        NaNGroupBackend('i00'), StagnationInput(5.0e6, 300.0), PURE, OPTS
     ),
 }
 
@@ -511,14 +511,14 @@ METER = Meter(0.01, 0.02, 0.99)
 
 def test_meter_recorded():
     res = run(
-        _ideal(1.4), PURE, StagnationInput(5.0e6, 300.0), OPTS, meter=METER
+        _ideal(1.4), StagnationInput(5.0e6, 300.0), PURE, OPTS, meter=METER
     )
     assert (res.d, res.D, res.Cd) == (METER.d, METER.D, METER.Cd)
     assert res.beta == 0.5
 
 
 def test_no_meter_recorded_as_used():
-    res = run(_ideal(1.4), PURE, StagnationInput(5.0e6, 300.0), OPTS)
+    res = run(_ideal(1.4), StagnationInput(5.0e6, 300.0), PURE, OPTS)
     assert math.isnan(res.d)
     assert math.isnan(res.D)
     assert res.beta == 0.0
@@ -529,8 +529,8 @@ def test_no_meter_recorded_as_used():
 def test_meter_recorded_on_failure():
     res = run(
         FailingBackend(),
-        PURE,
         StagnationInput(5.0e6, 300.0),
+        PURE,
         OPTS,
         meter=METER,
     )
@@ -543,8 +543,8 @@ def test_meter_recorded_on_failure():
 def test_meter_does_not_change_throat(B, p0):
     be = VirialBackend(B)
     inp = StagnationInput(p0, T0_VIRIAL)
-    with_meter = run(be, PURE, inp, OPTS, meter=METER)
-    without = run(be, PURE, inp, OPTS)
+    with_meter = run(be, inp, PURE, OPTS, meter=METER)
+    without = run(be, inp, PURE, OPTS)
     for name in STATE_FIELDS:
         assert getattr(with_meter, name) == getattr(without, name), name
 
@@ -553,8 +553,8 @@ def test_meter_does_not_change_throat(B, p0):
 def test_mass_flow(B, p0):
     res = run(
         VirialBackend(B),
-        PURE,
         StagnationInput(p0, T0_VIRIAL),
+        PURE,
         OPTS,
         meter=METER,
     )
@@ -564,7 +564,7 @@ def test_mass_flow(B, p0):
 
 def test_station1_fields_stay_nan():
     res = run(
-        _ideal(1.4), PURE, StagnationInput(5.0e6, 300.0), OPTS, meter=METER
+        _ideal(1.4), StagnationInput(5.0e6, 300.0), PURE, OPTS, meter=METER
     )
     for name in ('p1', 'T1', 'rho1', 'u1'):
         assert math.isnan(getattr(res, name)), name

@@ -54,9 +54,9 @@ def _kernel_inputs(backend, p0, T0):
     assert status == Status.OK
     status, x, d_star, _, _ = solve_sonic(
         backend,
-        PURE,
-        d0.S,
         T0 * d0.H,
+        d0.S,
+        PURE,
         T0,
         initial_guess(T0, rho0, d0.W),
         OPTS,
@@ -70,7 +70,7 @@ def _fd(backend, p0, T0):
     """Central differences of ln C* from run()."""
 
     def ln_cstar(p, T):
-        res = run(backend, PURE, StagnationInput(p, T), OPTS)
+        res = run(backend, StagnationInput(p, T), PURE, OPTS)
         assert res.status == Status.OK
         return math.log(res.C_star)
 
@@ -129,7 +129,7 @@ def test_singular_jacobian_gives_nan():
 @pytest.mark.parametrize('B, p0', [(5.0e-5, 20.0e6), (-1.0e-4, 3.0e6)])
 def test_virial_matches_finite_differences(B, p0):
     be = VirialBackend(B)
-    res = run(be, PURE, StagnationInput(p0, 300.0), OPTS_SENS)
+    res = run(be, StagnationInput(p0, 300.0), PURE, OPTS_SENS)
     d_p, d_T = _fd(be, p0, 300.0)
     assert res.dlnCstar_dlnp0 == pytest.approx(d_p, abs=ABS_FD)
     assert res.dlnCstar_dlnT0 == pytest.approx(d_T, abs=ABS_FD)
@@ -153,7 +153,7 @@ def test_coolprop_matches_finite_differences(fid, p0, T0):
     from chokedflow.backends.coolprop import CoolPropBackend
 
     be = CoolPropBackend(fid)
-    res = run(be, PURE, StagnationInput(p0, T0), OPTS_SENS)
+    res = run(be, StagnationInput(p0, T0), PURE, OPTS_SENS)
     assert res.status == Status.OK
     d_p, d_T = _fd(be, p0, T0)
     assert res.dlnCstar_dlnp0 == pytest.approx(d_p, abs=ABS_FD)
@@ -170,7 +170,7 @@ def test_coolprop_low_pressure_limit():
     from chokedflow.backends.coolprop import CoolPropBackend
 
     be = CoolPropBackend('methane')
-    res = run(be, PURE, StagnationInput(1.0e3, 300.0), OPTS_SENS)
+    res = run(be, StagnationInput(1.0e3, 300.0), PURE, OPTS_SENS)
     assert abs(res.dlnCstar_dlnp0) < 1.0e-4
     assert abs(res.dlnCstar_dlnT0) > 1.0e-3
 
@@ -182,7 +182,7 @@ def test_coolprop_low_pressure_limit():
 
 def test_run_fills_when_requested():
     res = run(
-        VirialBackend(5e-5), PURE, StagnationInput(2e7, 300.0), OPTS_SENS
+        VirialBackend(5e-5), StagnationInput(2e7, 300.0), PURE, OPTS_SENS
     )
     assert res.status == Status.OK
     assert math.isfinite(res.dlnCstar_dlnp0)
@@ -192,20 +192,20 @@ def test_run_fills_when_requested():
 
 def test_run_matches_kernel_function():
     be = VirialBackend(5e-5)
-    res = run(be, PURE, StagnationInput(2e7, 300.0), OPTS_SENS)
+    res = run(be, StagnationInput(2e7, 300.0), PURE, OPTS_SENS)
     d_p, d_T = sensitivities(*_kernel_inputs(be, 2e7, 300.0))
     assert res.dlnCstar_dlnp0 == pytest.approx(d_p, rel=1e-12)
     assert res.dlnCstar_dlnT0 == pytest.approx(d_T, rel=1e-12)
 
 
 def test_run_leaves_nan_when_not_requested():
-    res = run(VirialBackend(5e-5), PURE, StagnationInput(2e7, 300.0), OPTS)
+    res = run(VirialBackend(5e-5), StagnationInput(2e7, 300.0), PURE, OPTS)
     assert math.isnan(res.dlnCstar_dlnp0)
     assert math.isnan(res.dlnCstar_dlnT0)
 
 
 def test_run_failure_leaves_nan():
-    res = run(FailingBackend(), PURE, StagnationInput(4e6, 290.0), OPTS_SENS)
+    res = run(FailingBackend(), StagnationInput(4e6, 290.0), PURE, OPTS_SENS)
     assert res.status == Status.BACKEND_ERROR
     assert math.isnan(res.dlnCstar_dlnp0)
     assert math.isnan(res.dlnCstar_dlnT0)
@@ -214,7 +214,7 @@ def test_run_failure_leaves_nan():
 def test_run_throat_out_of_range_still_computed():
     """T0 = 220 K puts T* = 183.3 K below LimitedBackend's T_min = 200 K."""
     opts = dataclasses.replace(OPTS_SENS, checks=CheckLevel.BASIC)
-    res = run(LimitedBackend(), PURE, StagnationInput(1e6, 220.0), opts)
+    res = run(LimitedBackend(), StagnationInput(1e6, 220.0), PURE, opts)
     assert res.status == Status.OUT_OF_RANGE
     assert abs(res.dlnCstar_dlnp0) < ABS_ZERO  # exactly ideal
     assert abs(res.dlnCstar_dlnT0) < ABS_ZERO
@@ -241,8 +241,8 @@ MDOT_STAG = [
 def test_run_mdot_sensitivities_from_c_star(meter):
     res = run(
         VirialBackend(5e-5),
-        PURE,
         StagnationInput(2e7, 300.0),
+        PURE,
         OPTS_SENS,
         meter=meter,
     )
@@ -262,10 +262,10 @@ def test_run_mdot_sensitivities_match_finite_differences(B, p0):
     be = VirialBackend(B)
     T0 = 300.0
     tight = dataclasses.replace(OPTS, tol_F=1e-14, max_iter=100)
-    res = run(be, PURE, StagnationInput(p0, T0), OPTS_SENS, meter=METER)
+    res = run(be, StagnationInput(p0, T0), PURE, OPTS_SENS, meter=METER)
 
     def lnmdot(p, T):
-        r = run(be, PURE, StagnationInput(p, T), tight, meter=METER)
+        r = run(be, StagnationInput(p, T), PURE, tight, meter=METER)
         return math.log(r.mdot)
 
     h = H_FD
@@ -284,7 +284,7 @@ def test_run_ideal_mdot_sensitivities_exact():
     from chokedflow.backends.ideal import IdealGasBackend
 
     be = IdealGasBackend('nitrogen', M=0.028, gamma=1.4)
-    res = run(be, PURE, StagnationInput(5e6, 300.0), OPTS_SENS, meter=METER)
+    res = run(be, StagnationInput(5e6, 300.0), PURE, OPTS_SENS, meter=METER)
     assert res.dlnmdot_dlnp0 == pytest.approx(1.0, abs=ABS_ZERO)
     assert res.dlnmdot_dlnT0 == pytest.approx(-0.5, abs=ABS_ZERO)
 
@@ -292,8 +292,8 @@ def test_run_ideal_mdot_sensitivities_exact():
 def test_run_static_only_sensitivities_stay_nan():
     res = run(
         VirialBackend(5e-5),
-        PURE,
         StagnationInput(2e7, 300.0),
+        PURE,
         OPTS_SENS,
         meter=METER,
     )
@@ -304,8 +304,8 @@ def test_run_static_only_sensitivities_stay_nan():
 def test_run_mdot_sensitivities_nan_when_not_requested():
     res = run(
         VirialBackend(5e-5),
-        PURE,
         StagnationInput(2e7, 300.0),
+        PURE,
         OPTS,
         meter=METER,
     )
@@ -316,8 +316,8 @@ def test_run_mdot_sensitivities_nan_when_not_requested():
 def test_run_mdot_sensitivities_nan_on_failure():
     res = run(
         FailingBackend(),
-        PURE,
         StagnationInput(4e6, 290.0),
+        PURE,
         OPTS_SENS,
         meter=METER,
     )
