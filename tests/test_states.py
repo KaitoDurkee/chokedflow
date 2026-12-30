@@ -224,10 +224,7 @@ def _coolprop(fluid_id):
     pytest.importorskip('CoolProp')
     from chokedflow.backends.coolprop import CoolPropBackend
 
-    try:
-        return CoolPropBackend(fluid_id)
-    except NotImplementedError:
-        pytest.skip('CoolPropBackend not implemented yet')
+    return CoolPropBackend(fluid_id)
 
 
 @pytest.mark.parametrize(
