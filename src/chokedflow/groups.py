@@ -32,22 +32,45 @@ from chokedflow.backends.protocol import (
 class Derived(NamedTuple):
     """Auxiliary groups, properties, and log-derivatives at one state.
 
-    All fields are dimensionless except g. S and H depend on the backend's
-    reference state; every other field is independent of it.
-    Log-derivatives use D_tau = d/d ln(1/T) at constant rho and
-    D_delta = d/d ln(rho) at constant T.
+    Each field is a standard property or derivative scaled by its natural
+    unit (R T for energy, R for heat capacity and entropy, rho R T for
+    pressure), so all are dimensionless except g. For an ideal gas they
+    reduce to simple numbers (Z = Q = B = 1, C = 1/(gamma - 1),
+    W = gamma), so their departure from those values measures how
+    non-ideal the gas is. S and H depend on the backend's reference state;
+    every other field is independent of it.
+
+    Two identities connect them: W = Q + B^2 / C (the adiabatic stiffness
+    is the isothermal stiffness plus a heating part), from which
+    c_p / c_v = W / Q and c_p / R = C + B^2 / Q.
+
+    Log-derivatives use D_tau = d/d ln(1/T) at constant rho (= -T d/dT)
+    and D_delta = d/d ln(rho) at constant T (= rho d/drho): the change per
+    relative cooling and per relative compression. They are the solvers'
+    natural variables, so each Jacobian entry is one of them times a simple
+    factor; note that d/d ln T = -D_tau.
 
     Attributes:
-        Z: Compressibility factor, p / (rho R T).
-        Q: (dp/drho)_T / (R T); Q > 0 for a mechanically stable state.
-        B: (dp/dT)_rho / (rho R).
-        C: Isochoric heat capacity, c_v / R.
-        S: Entropy, s / R.
-        H: Enthalpy, h / (R T).
-        W: Sound-speed group, M a^2 / (R T); equals gamma for an ideal gas.
-        E: H + W / 2, the enthalpy plus sonic kinetic energy over R T.
-        g: Mass-flux group rho^2 T W, mol^2 K / m^6; G*^2 = M R g at the
-            throat.
+        Z: Compressibility factor, p / (rho R T); 1 for an ideal gas.
+        Q: Isothermal stiffness, (dp/drho)_T / (R T): how much the pressure
+            rises when the gas is compressed at constant temperature.
+            Equal to 1 / (rho R T kappa_T), with kappa_T the isothermal
+            compressibility. Q > 0 for a mechanically stable state; 1 for
+            an ideal gas.
+        B: Thermal pressure coefficient, (dp/dT)_rho / (rho R): how much
+            the pressure rises when the gas is heated at constant volume;
+            1 for an ideal gas.
+        C: Isochoric heat capacity, c_v / R; C > 0 for a thermally stable
+            state; 1 / (gamma - 1) for an ideal gas.
+        S: Entropy, s / R; depends on the reference state.
+        H: Enthalpy, h / (R T); depends on the reference state.
+        W: Sound-speed group, M a^2 / (R T): the speed of sound squared,
+            scaled; W = Q + B^2 / C, and gamma for an ideal gas.
+        E: H + W / 2: the stagnation enthalpy of a flow moving at the local
+            speed of sound, over R T; the energy balance at a sonic throat.
+        g: Mass-flux group rho^2 T W, mol^2 K / m^6: the square of the mass
+            flux at the local speed of sound, (rho_mass a)^2 = M R g. At the
+            throat, G*^2 = M R g, so C* and mdot scale as sqrt(g*).
         Dt_H: D_tau H.
         Dd_H: D_delta H.
         Dt_W: D_tau W.
@@ -59,26 +82,31 @@ class Derived(NamedTuple):
 
     """
 
-    # auxiliary groups
-    Z: float  # p / (rho R T)
-    Q: float  # (dp/drho)_T / (R T)
-    B: float  # (dp/dT)_rho / (rho R)
-    C: float  # c_v / R
+    # auxiliary groups: how pressure responds
+    # Note: for mechanical stability, Q > 0; for thermal stability, C > 0
+    # Note: dimensionless unless units are given
+    Z: float  # compressibility factor p / (rho R T)
+    Q: float  # isothermal stiffness (dp/drho)_T / (R T)
+    B: float  # thermal pressure coefficient (dp/dT)_rho / (rho R)
+
     # properties
-    S: float  # s / R
-    H: float  # h / (R T)
-    W: float  # M a^2 / (R T)
-    E: float  # H + W/2
-    g: float  # rho^2 T W, so G*^2 = M R g  (mol^2 K / m^6)
-    # log-derivatives used by the solvers
-    Dt_H: float
-    Dd_H: float
-    Dt_W: float
-    Dd_W: float
-    Dt_E: float
-    Dd_E: float
-    Dt_g: float
-    Dd_g: float
+    C: float  # isochoric heat capacity c_v / R
+    S: float  # entropy s / R (reference-dependent)
+    H: float  # enthalpy h / (R T) (reference-dependent)
+    W: float  # sound speed squared M a^2 / (R T) = Q + B^2 / C
+    E: float  # H + W / 2: stagnation enthalpy of a sonic flow
+    g: float  # rho^2 T W (mol^2 K / m^6); also, sonic mass flux^2 = M R g
+
+    # log-derivatives used by the solvers: D_tau = -T d/dT at constant rho,
+    # and D_delta = rho d/drho at constant T
+    Dt_H: float  # D_tau H
+    Dd_H: float  # D_delta H
+    Dt_W: float  # D_tau W
+    Dd_W: float  # D_delta W
+    Dt_E: float  # D_tau E
+    Dd_E: float  # D_delta E
+    Dt_g: float  # D_tau g (mol^2 K / m^6)
+    Dd_g: float  # D_delta g (mol^2 K / m^6)
 
 
 def derived(
