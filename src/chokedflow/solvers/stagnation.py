@@ -153,7 +153,10 @@ def run(
           dome, or below the triple-point pressure and at or below
           T_triple.
         - Status.BACKEND_ERROR: the saturation check failed.
-        - Status.MECHANICALLY_UNSTABLE or Status.THERMALLY_UNSTABLE: a
+        - Status.MECHANICALLY_UNSTABLE, Status.THERMALLY_UNSTABLE, or
+          Status.NEGATIVE_PRESSURE: a solve converged to an unstable state
+          (Q <= 0, or C <= 0) or to one with p <= 0; every state property
+          is NaN.
           solve converged to an unstable state (Q <= 0, or C <= 0); every
           state property is NaN.
         - The status of the failed stagnation-density or sonic solve.

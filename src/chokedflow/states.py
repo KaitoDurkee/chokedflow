@@ -59,7 +59,8 @@ def state_from_pT(
     This function does not test phase; that is the job of the checks in
     validation.
 
-    The Z > 0 stability condition follow from p > 0, rho > 0, and T > 0.
+    A converged state always has Z = p / (rho R T) > 0, since p, rho, and
+    T are positive, so the negative-pressure test is not needed here.
 
     Args:
         backend: Property backend.
