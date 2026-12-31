@@ -154,7 +154,7 @@ def run(
       depends on the value of d. The C* and stagnation-input mdot
       sensitivities stay NaN.
 
-    Physical failures never raise. Inputs, meter, mode, check level, and
+    Physical failures never raise. Inputs, meter, mode, check flags, and
     provenance are recorded on every result. Any solve failure leaves
     every state property NaN, while iterations and residual_norm still
     report the sonic solve's progress. message explains every failure and
@@ -165,7 +165,7 @@ def run(
         inp: Static pressure p1 (Pa) and temperature T1 (K) at station 1.
         z: Mole fractions, passed through to the backend.
         opts: Solver options: tolerances, iteration and step limits,
-            check level, and whether to compute sensitivities.
+            check flags, and whether to compute sensitivities.
         guess: Optional starting point (T*, rho*) in K and mol/m^3, such
             as the throat state of a neighboring solution. If None, the
             ideal-gas area-Mach estimate is used.

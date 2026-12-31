@@ -60,8 +60,8 @@ class Result:
         sat_margin_K: Saturation margin T - T_dew(p), K: at the throat, or
             at the first checked state (stagnation or station 1) if the
             solve stops there; NaN when the state is supercritical, below
-            the triple-point pressure, an ideal gas, or unchecked
-            (CheckLevel.NONE).
+            the triple-point pressure, an ideal gas, or unchecked (the
+            SATURATION flag off).
         dlnCstar_dlnp0: Sensitivity d ln C* / d ln p0 (stagnation inputs);
             NaN unless requested.
         dlnCstar_dlnT0: Sensitivity d ln C* / d ln T0 (stagnation inputs);
@@ -114,7 +114,7 @@ class Result:
     iterations: int = 0
     residual_norm: float = NAN
     checks: Checks = Checks.NONE
-    # T - T_dew(p), K, at the throat OR where the solve stopped
+    # T - T_dew(p), K, at the throat, or where the solve stopped
     sat_margin_K: float = NAN
     # sensitivities (NaN unless requested)
     dlnCstar_dlnp0: float = NAN

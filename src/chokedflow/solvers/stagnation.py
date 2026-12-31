@@ -121,7 +121,7 @@ def run(
     8. Sensitivities of ln C* and ln mdot to ln p0 and ln T0, if
        opts.sensitivities is set.
 
-    Physical failures never raise. Inputs, mode, check level, and
+    Physical failures never raise. Inputs, mode, check flags, and
     provenance are recorded on every result. Any solve failure leaves
     every state property NaN, while iterations and residual_norm still
     report the sonic solve's progress. message explains every failure and
@@ -132,7 +132,7 @@ def run(
         inp: Stagnation pressure p0 (Pa) and temperature T0 (K).
         z: Mole fractions, passed through to the backend.
         opts: Solver options: tolerances, iteration and step limits,
-            check level, and whether to compute sensitivities.
+            check flags, and whether to compute sensitivities.
         guess: Optional starting point (T*, rho*) in K and mol/m^3, such
             as the throat state of a neighboring solution. If None, the
             ideal-gas estimate is used.

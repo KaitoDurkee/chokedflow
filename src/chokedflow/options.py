@@ -1,4 +1,4 @@
-"""Solver options: tolerances, iteration limits, and check level.
+"""Solver options: tolerances, iteration limits, and check flags.
 
 A plain record with defaults. Options are always passed explicitly to the
 solvers, never held in global state, so that every call is reproducible from
@@ -24,7 +24,8 @@ class SolverOptions:
             starting point only.
         max_step: Largest allowed change per step in each log variable,
             i.e. a factor of exp(max_step) in T or rho.
-        checks: Validation level applied beyond the solve itself.
+        checks: Validity checks to apply beyond the solve itself (a Checks
+            value); Checks.BASIC, every physical check, by default.
         sensitivities: If True, also compute the sensitivity coefficients
             of ln mdot (and, for stagnation inputs, of ln C*) with respect
             to the logarithms of the inputs.
