@@ -388,3 +388,63 @@ class NegativeCvBackend:
         self, p: float, z: Sequence[float]
     ) -> tuple[Status, float]:
         return (Status.NO_SATURATION, NAN)
+
+
+class ThirdVirialBackend:
+    """Ideal gas plus constant second and third virial coefficients.
+
+    alpha^r = B rho + C3 rho^2 / 2, with B and C3 independent of T. Then
+
+        Lambda^r_00 = B rho + C3 rho^2 / 2
+        Lambda^r_01 = B rho + C3 rho^2
+        Lambda^r_02 = C3 rho^2,   all other residual groups = 0
+        Z = 1 + B rho + C3 rho^2,   Q = 1 + 2 B rho + 3 C3 rho^2
+
+    With B < 0 and C3 > 0, Z < 0 (negative pressure) on an interval of
+    density where Q > 0 and C (ideal) > 0: a stable state under tension.
+    For B = -3e-4 m^3/mol and C3 = 2e-8 m^6/mol^2, Z < 0 for
+    5000 < rho < 10000 mol/m^3.
+
+    Args:
+        B: Second virial coefficient, m^3/mol.
+        C3: Third virial coefficient, m^6/mol^2.
+        M: Molar mass, kg/mol.
+        gamma: Ratio of specific heats of the ideal-gas part.
+    """
+
+    name = 'toy-third-virial'
+    version = '1'
+    fluid_id = 'toy'
+
+    def __init__(
+        self, B: float, C3: float, *, M: float = 0.016, gamma: float = 1.3
+    ) -> None:
+        self.B = B
+        self.C3 = C3
+        self._ideal = IdealGasBackend('toy', M=M, gamma=gamma)
+
+    def constants(self) -> FluidConstants:
+        return self._ideal.constants()
+
+    def eval_groups(
+        self, T: float, rho: float, z: Sequence[float]
+    ) -> tuple[Status, ResidualGroups, IdealGroups]:
+        status, _, L0 = self._ideal.eval_groups(T, rho, z)
+        if status != Status.OK:
+            return (status, NAN_RESIDUAL, NAN_IDEAL)
+        b = self.B * rho
+        c = self.C3 * rho * rho
+        Lr = ResidualGroups(
+            b + 0.5 * c, 0.0, b + c, 0.0, 0.0, c, 0.0, 0.0, 0.0, 0.0
+        )
+        return (Status.OK, Lr, L0)
+
+    def saturation_pressure(
+        self, T: float, z: Sequence[float]
+    ) -> tuple[Status, float]:
+        return (Status.NO_SATURATION, NAN)
+
+    def saturation_temperature(
+        self, p: float, z: Sequence[float]
+    ) -> tuple[Status, float]:
+        return (Status.NO_SATURATION, NAN)
