@@ -328,3 +328,63 @@ class CriticalPointBackend:
         self, p: float, z: Sequence[float]
     ) -> tuple[Status, float]:
         return (Status.NO_SATURATION, NAN)
+
+
+class NegativeCvBackend:
+    """Ideal gas plus a temperature-only residual that drives c_v negative.
+
+    alpha^r = kappa / T^2, independent of density. With u = 1/T,
+
+        Lambda^r_00 = kappa u^2,   Lambda^r_10 = Lambda^r_20 = 2 kappa u^2,
+        all other residual groups = 0,
+
+    which satisfies the closure rules exactly. Then Z = Q = B = 1 and
+
+        C = c_v / R = 1 / (gamma - 1) - 2 kappa / T^2,
+
+    so C <= 0 (thermally unstable) for T <= T_flip = sqrt(2 kappa (gamma -
+    1)), while the density at (p, T) is still p / (R T).
+
+    Args:
+        kappa: Coefficient of the residual term, K^2.
+        gamma: Ratio of specific heats of the ideal-gas part.
+    """
+
+    name = 'toy-negative-cv'
+    version = '1'
+    fluid_id = 'toy'
+
+    def __init__(self, kappa: float, *, gamma: float = 1.4) -> None:
+        self.kappa = kappa
+        self.gamma = gamma
+        self._ideal = IdealGasBackend('toy', M=0.028, gamma=gamma)
+
+    @property
+    def T_flip(self) -> float:
+        """Temperature at which C = 0, K."""
+        return math.sqrt(2.0 * self.kappa * (self.gamma - 1.0))
+
+    def constants(self) -> FluidConstants:
+        return self._ideal.constants()
+
+    def eval_groups(
+        self, T: float, rho: float, z: Sequence[float]
+    ) -> tuple[Status, ResidualGroups, IdealGroups]:
+        status, _, L0 = self._ideal.eval_groups(T, rho, z)
+        if status != Status.OK:
+            return (status, NAN_RESIDUAL, NAN_IDEAL)
+        a = self.kappa / (T * T)
+        Lr = ResidualGroups(
+            a, 2.0 * a, 0.0, 2.0 * a, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0
+        )
+        return (Status.OK, Lr, L0)
+
+    def saturation_pressure(
+        self, T: float, z: Sequence[float]
+    ) -> tuple[Status, float]:
+        return (Status.NO_SATURATION, NAN)
+
+    def saturation_temperature(
+        self, p: float, z: Sequence[float]
+    ) -> tuple[Status, float]:
+        return (Status.NO_SATURATION, NAN)
