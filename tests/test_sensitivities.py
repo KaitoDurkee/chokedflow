@@ -31,7 +31,11 @@ import pytest
 from chokedflow.backends.ideal import IdealGasBackend
 from chokedflow.inputs import Meter, StagnationInput
 from chokedflow.options import SolverOptions
-from chokedflow.solvers.sonic import initial_guess, jacobian, solve_sonic
+from chokedflow.solvers.sonic import (
+    jacobian,
+    solve_sonic,
+    stagnation_initial_guess,
+)
 from chokedflow.solvers.stagnation import run, sensitivities
 from chokedflow.states import state_from_pT
 from chokedflow.status import Checks, Status
@@ -58,7 +62,7 @@ def _kernel_inputs(backend, p0, T0):
         d0.S,
         PURE,
         T0,
-        initial_guess(T0, rho0, d0.W),
+        stagnation_initial_guess(T0, rho0, d0),
         OPTS,
     )
     assert status == Status.OK

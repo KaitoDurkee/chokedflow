@@ -27,8 +27,8 @@ solve converges in zero steps and only the stability test can reject it.
 VirialBackend with B < 0 has Q = 1 + 2 B rho <= 0 beyond the spinodal;
 NegativeCvBackend has C <= 0 below T_flip. The run() cases reach unstable
 sonic roots of the toys from a starting guess, plus CoolProp carbon
-dioxide at p0 = 20 MPa, T0 = 330 K, where the default starting estimate
-leads Newton to a root with Q < 0 (and p* < 0).
+dioxide at p0 = 20 MPa, T0 = 330 K, which has a root with Q < 0 (and
+p* < 0).
 """
 
 import dataclasses
@@ -304,11 +304,14 @@ def test_run_unstable_root_leaves_sensitivities_nan():
 
 
 def test_run_coolprop_negative_pressure_root():
-    """CO2 at 20 MPa, 330 K: the default start reaches a root with Q < 0
-    and p* < 0, previously reported as a failed saturation check."""
+    """CO2 at 20 MPa, 330 K has a root with Q < 0 and p* < 0 near
+    T* = 225.7 K, rho* = 3412 mol/m^3 (reached from the former ideal-gas
+    estimate); previously reported as a failed saturation check."""
     pytest.importorskip('CoolProp')
     from chokedflow.backends.coolprop import CoolPropBackend
 
     be = CoolPropBackend('carbon_dioxide')
-    res = stagnation.run(be, StagnationInput(20.0e6, 330.0), PURE, OPTS)
+    res = stagnation.run(
+        be, StagnationInput(20.0e6, 330.0), PURE, OPTS, (225.7, 3412.0)
+    )
     _assert_unstable(res, Status.MECHANICALLY_UNSTABLE)

@@ -17,11 +17,11 @@ from chokedflow.results import Result
 from chokedflow.solvers.meter import mass_flow, record_meter
 from chokedflow.solvers.sonic import (
     critical_flow_function,
-    initial_guess,
     jacobian,
     reference_response,
     solve_sonic,
     sonic_response,
+    stagnation_initial_guess,
 )
 from chokedflow.states import state_from_pT
 from chokedflow.status import Status
@@ -223,7 +223,7 @@ def run(
     if guess is not None:
         x0 = (math.log(guess[0]), math.log(guess[1]))
     else:
-        x0 = initial_guess(T0, rho0, d0.W)
+        x0 = stagnation_initial_guess(T0, rho0, d0)
 
     # Calculate throat static state (T*, rho*, p*)
     status, x, d, n, Fn = solve_sonic(backend, h0_R, sigma0, z, T0, x0, opts)

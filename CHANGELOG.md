@@ -81,6 +81,12 @@ uses [Semantic Versioning](https://semver.org/).
   with `|`; the presets `NONE`, `BASIC` (all three, the default), and
   `FULL` replace the old levels. `SolverOptions.checks` and `Result.checks`
   take a `Checks` value, and `check_state` takes the flags to apply
+- `solvers.sonic.initial_guess` renamed `stagnation_initial_guess(T0,
+  rho0, d0)`; it and `static_initial_guess` now use a polytropic estimate
+  with the real gas's isentropic exponents kappa = W / Z and
+  theta = B / C at the reference state, instead of an ideal-gas exponent
+  (W, or W / Q for static inputs). Exact for an ideal gas as before; far
+  fewer Newton steps for dense and near-critical real gases
 
 ### Fixed
 
@@ -92,6 +98,9 @@ uses [Semantic Versioning](https://semver.org/).
   rejected with `MECHANICALLY_UNSTABLE` or `THERMALLY_UNSTABLE` at every
   check level, where they were previously reported as OK or as a failed
   saturation check
+- Static inputs near the critical point no longer fail to converge
+  because of the starting estimate (for example carbon dioxide at 6 MPa,
+  320 K)
 
 ## [0.1.0] - 2026-12-25
 
