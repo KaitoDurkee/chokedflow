@@ -316,6 +316,7 @@ def solve_sonic(
           x, d, and F_norm are those of the rejected root.
         - Status.THERMALLY_UNSTABLE: converged to a root with Q > 0 but
           C <= 0; x, d, and F_norm are those of the rejected root.
+        - Status.NEGATIVE_PRESSURE: converged to a stable root with Z <= 0.
         - Status.SINGULAR_JACOBIAN: the Newton system could not be solved;
           x, d, and F_norm are the state at which it failed.
         - Any non-OK status returned by the backend; x and F_norm are NaN
@@ -344,6 +345,9 @@ def solve_sonic(
             if not (d.C > 0.0):
                 # Thermally unstable: c_v = T ds/dT|_rho <= 0 encountered
                 return (Status.THERMALLY_UNSTABLE, x, d, ii, Fn)
+            if not (d.Z > 0.0):
+                # Negative pressure: p = rho R T Z <= 0
+                return (Status.NEGATIVE_PRESSURE, x, d, ii, Fn)
             # Success!
             return (Status.OK, x, d, ii, Fn)
         # Otherwise, keep iterating...

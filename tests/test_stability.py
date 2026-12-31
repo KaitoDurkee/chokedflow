@@ -80,7 +80,9 @@ def _own_targets(be, T, rho):
 
 def test_status_appended():
     assert Status.THERMALLY_UNSTABLE == 10
-    assert list(Status)[-1] == Status.THERMALLY_UNSTABLE
+    members = list(Status)
+    after = members[members.index(Status.COMPRESSED_LIQUID) + 1]
+    assert after == Status.THERMALLY_UNSTABLE
 
 
 def test_virial_state_is_mechanically_unstable():
