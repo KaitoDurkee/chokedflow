@@ -15,10 +15,10 @@ flow; k = 0 for stagnation inputs. T_s is a fixed scaling temperature that
 makes F1 dimensionless.
 
 The Jacobian is analytic, built from the Helmholtz groups, and the system is
-solved by damped Newton iteration, from an ideal-gas starting estimate
-(initial_guess for stagnation inputs, static_initial_guess for static ones).
-The critical flow function follows from the throat mass flux. For
-sensitivities, reference_response gives how a reference state fixed by
+solved by damped Newton iteration, from a polytropic starting estimate
+(stagnation_initial_guess for stagnation inputs, static_initial_guess for
+static ones). The critical flow function follows from the throat mass flux.
+For sensitivities, reference_response gives how a reference state fixed by
 (p, T) moves, and sonic_response the linear response of the throat state,
 without further equation of state calls.
 """
@@ -33,31 +33,155 @@ from chokedflow.options import SolverOptions
 from chokedflow.status import Status
 
 
-def initial_guess(T0: float, rho0: float, W0: float) -> tuple[float, float]:
-    """Ideal-gas estimate of the sonic state.
+def stagnation_initial_guess(
+    T0: float, rho0: float, d0: Derived
+) -> tuple[float, float]:
+    """Polytropic estimate of the sonic state from the stagnation state.
 
-    Treats the gas as ideal with exponent gamma = W0, the dimensionless
-    sound-speed group M a^2 / (R T) at the stagnation state, and uses the
-    closed-form throat ratios
+    Treats the expansion as polytropic with the real gas's isentropic
+    exponents at the stagnation state, held constant:
 
-        T* / T0   = 2 / (gamma + 1)
-        rho* / rho0 = (2 / (gamma + 1)) ** (1 / (gamma - 1)).
+        kappa = (d ln p / d ln rho)_s = W0 / Z0
+        theta = (d ln T / d ln rho)_s = B0 / C0
 
-    For an ideal gas this is the exact solution.
+    so that p ~ rho^kappa and T ~ rho^theta along the isentrope. Energy
+    conservation, dh = dp / rho, with the sonic condition
+    M a*^2 = kappa p* / rho* gives
+
+        rho* / rho0 = r = (2 / (kappa + 1)) ** (1 / (kappa - 1))
+        T* / T0     = r ** theta
+
+    evaluated in logarithms. For an ideal gas, kappa = gamma and
+    theta = gamma - 1, so this is the exact solution. If kappa is not
+    finite and greater than 1, the closed form does not apply and the
+    stagnation state itself is returned.
 
     Args:
         T0: Stagnation temperature, K.
         rho0: Stagnation molar density, mol/m^3.
-        W0: Dimensionless sound-speed group at stagnation; W0 > 1 assumed.
+        d0: Derived quantities at the stagnation state; a stable state
+            (Q0 > 0 and C0 > 0) is assumed.
 
     Returns:
-        (ln T*, ln rho*), the starting point for solve_sonic.
+        (ln T*, ln rho*), with T* in K and rho* in mol/m^3.
 
     """
-    # W0 is the effective gamma (equals gamma exactly for an ideal gas)
-    ctr: float = 2.0 / (W0 + 1.0)  # T* / T0 (critical temperature ratio)
-    cdr: float = ctr ** (1.0 / (W0 - 1.0))  # rho* / rho0 (crit. density ratio)
-    return (math.log(ctr * T0), math.log(cdr * rho0))
+    kappa: float = d0.W / d0.Z  # kappa = (d ln p/d ln rho)_s
+    lnT0: float = math.log(T0)
+    lnrho0: float = math.log(rho0)
+    if not (1.0 < kappa < math.inf):
+        # The polytropic closed form does not apply for kappa <= 1 (or a
+        # non-finite kappa): start from the stagnation state
+        return (lnT0, lnrho0)
+    theta: float = d0.B / d0.C  # theta = (d ln T/d ln rho)_s
+
+    # Calculate initial guess values in logarithmic form, to prevent numerical
+    # instability
+
+    # From r = (2 / (kappa + 1))^(1 / (kappa - 1))
+    lnr: float = math.log(2.0 / (kappa + 1.0)) / (kappa - 1.0)
+    return (lnT0 + theta * lnr, lnrho0 + lnr)
+
+
+def mach_area_residual(Ma: float, q: float, kappa: float) -> float:
+    """Return the polytropic area-Mach residual, multiplied through by Ma^2.
+
+        f(Ma) = [2 / (kappa + 1) (1 + (kappa - 1) / 2 Ma^2)]
+                    ** ((kappa + 1) / (kappa - 1)) - Ma^2 / q^2
+
+    f = 0 is the area-Mach relation (A / A*)^2 = 1 / q^2 for an isentropic
+    expansion with p ~ rho^kappa (constant isentropic exponent), with
+    A / A* given as a function of Ma; for an ideal gas, kappa = gamma and
+    this is the exact relation. Multiplying through by Ma^2 removes the
+    singularity at Ma = 0 without changing the roots. For 0 < q < 1,
+    f(0) > 0 and f(1) = 1 - 1 / q^2 < 0, so [0, 1] brackets the subsonic
+    root.
+
+    Args:
+        Ma: Mach number (dimensionless).
+        q: Effective area ratio A* / A1 = Cd beta^2 (dimensionless),
+            0 < q < 1.
+        kappa: Isentropic exponent (d ln p / d ln rho)_s = W / Z
+            (dimensionless), at the state the expansion starts from; must
+            exceed 1. Equals c_p / c_v for an ideal gas.
+
+    Returns:
+        The residual f(Ma) (dimensionless).
+
+    """
+    A_Astar2: float = 1.0 / (q * q)  # (A/A*)^2 = (1/q)^2
+    kappa_p1: float = kappa + 1.0
+    kappa_m1: float = kappa - 1.0
+    Ma2: float = Ma * Ma  # Ma^2
+    return (2.0 / kappa_p1 * (1.0 + 0.5 * kappa_m1 * Ma2)) ** (
+        kappa_p1 / kappa_m1
+    ) - A_Astar2 * Ma2
+
+
+def static_initial_guess(
+    T1: float, rho1: float, d1: Derived, q: float
+) -> tuple[float, float]:
+    """Polytropic estimate of the throat state for static inputs.
+
+    Treats the expansion from station 1 as polytropic with the real gas's
+    isentropic exponents at station 1, held constant:
+
+        kappa1 = (d ln p / d ln rho)_s = W1 / Z1
+        theta1 = (d ln T / d ln rho)_s = B1 / C1
+
+    The subsonic inlet Mach number Ma1 solves the polytropic area-Mach
+    relation (mach_area_residual with kappa1) for the effective area ratio
+    A* / A1 = q. Energy conservation from station 1 to the throat, with
+    dh = dp / rho and the sonic condition M a*^2 = kappa1 p* / rho*, then
+    gives the throat state directly:
+
+        rho* / rho1 = [2 / (kappa1 + 1) (1 + (kappa1 - 1) / 2 Ma1^2)]
+                          ** (1 / (kappa1 - 1))
+        T* / T1     = (rho* / rho1) ** theta1
+
+    evaluated in logarithms. With q = 0, or if the area-Mach solve fails,
+    Ma1 = 0 and the estimate equals stagnation_initial_guess at station 1
+    (the beta = 0 estimate). If kappa1 is not finite and greater than 1,
+    the closed form does not apply and the station 1 state is returned.
+
+    For an ideal gas, kappa1 = gamma and theta1 = gamma - 1, and the
+    estimate is exact up to the bisection tolerance.
+
+    Args:
+        T1: Temperature at station 1, K.
+        rho1: Molar density at station 1, mol/m^3.
+        d1: Derived quantities at station 1; a stable state (Q1 > 0 and
+            C1 > 0) is assumed.
+        q: Effective area ratio Cd beta^2; 0 <= q < 1.
+
+    Returns:
+        (ln T*, ln rho*), with T* in K and rho* in mol/m^3.
+
+    """
+    kappa1: float = d1.W / d1.Z  # isentropic exponent (d ln p / d ln rho)_s
+    lnT1: float = math.log(T1)
+    lnrho1: float = math.log(rho1)
+    if not (1.0 < kappa1 < math.inf):
+        # The polytropic closed form does not apply for kappa1 <= 1 (or a
+        # non-finite kappa1): start from the station 1 state
+        return (lnT1, lnrho1)
+    theta1: float = d1.B / d1.C  # (d ln T / d ln rho)_s
+    # Subsonic Ma1 from the polytropic area-Mach relation
+    Ma1: float = 0.0  # beta = 0 estimate, if the area-Mach solve fails
+    if q > 0.0:
+        status, Ma1_est = bisect(
+            lambda Ma: mach_area_residual(Ma, q, kappa1), 0.0, 1.0
+        )
+        if status == Status.OK:
+            Ma1 = Ma1_est
+    kappa1_m1: float = kappa1 - 1.0
+    # From rho*/rho1 = [2/(kappa1 + 1) (1 + (kappa1 - 1)/2 Ma1^2)]
+    #                  ** (1/(kappa1 - 1)), and T*/T1 = (rho*/rho1)^theta1
+    lnr: float = (
+        math.log(2.0 / (kappa1 + 1.0))
+        + math.log(1.0 + 0.5 * kappa1_m1 * Ma1 * Ma1)
+    ) / kappa1_m1
+    return (lnT1 + theta1 * lnr, lnrho1 + lnr)
 
 
 def residuals(
@@ -172,8 +296,8 @@ def solve_sonic(
         z: Mole fractions, passed through to the backend.
         T_s: Scaling temperature for F1, K (T0 for stagnation inputs, T1
             for static inputs).
-        x0: Starting point (ln T, ln rho), e.g. from initial_guess or a
-            neighboring solution.
+        x0: Starting point (ln T, ln rho), e.g. from stagnation_initial_guess
+            or a neighboring solution.
         opts: Solver options; uses tol_F, max_iter, and max_step.
         k: Approach kinetic-energy coefficient (Cd beta^2 / rho1)^2, in
             m^6/mol^2, with rho1 the upstream molar density; 0 for
@@ -262,6 +386,42 @@ def critical_flow_function(
     return R * math.sqrt(g_star * T0) / p0
 
 
+def reference_response(
+    d_ref: Derived, T_ref: float, dlnp: float, dlnT: float
+) -> tuple[float, float, float]:
+    """Return how a reference state fixed by (p, T) moves when p and T do.
+
+    For relative changes dlnp = d ln p and dlnT = d ln T,
+
+        d ln rho = (Z dlnp - B dlnT) / Q
+        d(h/R)   = T [(H - D_tau H) dlnT + D_delta H d ln rho]
+        dsigma   = C dlnT - B d ln rho
+
+    from p = rho R T Z and the definitions of Q, B, C, and H, computed in
+    that order, since d(h/R) and dsigma depend on d ln rho. The result is
+    returned in the same order. d(h/R) and dsigma are the reference-state
+    changes that sonic_response takes; static inputs also need d ln rho,
+    through k = (q / rho1)^2.
+
+    Args:
+        d_ref: Derived quantities at the reference state.
+        T_ref: Temperature of the reference state, K.
+        dlnp: Relative change in pressure, d ln p.
+        dlnT: Relative change in temperature, d ln T.
+
+    Returns:
+        A tuple (dlnrho, dh_R, dsigma): the change in ln rho
+        (dimensionless), in h/R (K), and in s/R (dimensionless).
+
+    """
+    dlnrho: float = (d_ref.Z * dlnp - d_ref.B * dlnT) / d_ref.Q
+    dh_R: float = T_ref * (
+        (d_ref.H - d_ref.Dt_H) * dlnT + d_ref.Dd_H * dlnrho
+    )  # K
+    dsigma: float = d_ref.C * dlnT - d_ref.B * dlnrho
+    return (dlnrho, dh_R, dsigma)
+
+
 def sonic_response(
     J: tuple[float, float, float, float],
     d_star: Derived,
@@ -314,123 +474,3 @@ def sonic_response(
         return (status, NAN)
     dlngstar: float = (-d_star.Dt_g * du + d_star.Dd_g * dv) / d_star.g
     return (Status.OK, dlngstar)
-
-
-def mach_area_residual(Ma: float, q: float, gamma: float) -> float:
-    """Return the isentropic area-Mach residual, multiplied through by Ma^2.
-
-        f(Ma) = [2 / (gamma + 1) (1 + (gamma - 1) / 2 Ma^2)]
-                    ** ((gamma + 1) / (gamma - 1)) - Ma^2 / q^2
-
-    f = 0 is the ideal-gas relation (A / A*)^2 = 1 / q^2 with A / A* given
-    as a function of Ma; multiplying through by Ma^2 removes the
-    singularity at Ma = 0 without changing the roots. For 0 < q < 1,
-    f(0) > 0 and f(1) = 1 - 1 / q^2 < 0, so [0, 1] brackets the subsonic
-    root.
-
-    Args:
-        Ma: Mach number (dimensionless).
-        q: Effective area ratio A* / A1 = Cd beta^2 (dimensionless),
-            0 < q < 1.
-        gamma: Ratio of specific heats, c_p / c_v; must exceed 1.
-
-    Returns:
-        The residual f(Ma) (dimensionless).
-
-    """
-    A_Astar2: float = 1.0 / (q * q)  # (A/A*)^2 = (1/q)^2
-    gamma_p1: float = gamma + 1.0
-    gamma_m1: float = gamma - 1.0
-    Ma2: float = Ma * Ma  # Ma^2
-    return (2.0 / gamma_p1 * (1.0 + 0.5 * gamma_m1 * Ma2)) ** (
-        gamma_p1 / gamma_m1
-    ) - A_Astar2 * Ma2
-
-
-def static_initial_guess(
-    T1: float, rho1: float, d1: Derived, q: float
-) -> tuple[float, float]:
-    """Ideal-gas estimate of the throat state for static inputs.
-
-    Treats the gas as ideal with gamma = c_p / c_v = W1 / Q1 at station 1,
-    which is at least 1 for a stable state and equals gamma for an ideal
-    gas. The subsonic inlet Mach number Ma1 solves the area-Mach relation
-    with effective area ratio A* / A1 = q, the stagnation state follows
-    from
-
-        T0 / T1     = 1 + (gamma - 1) / 2 Ma1^2
-        rho0 / rho1 = (T0 / T1) ** (1 / (gamma - 1)),
-
-    and initial_guess gives the throat estimate from it. With q = 0, or if
-    the area-Mach solve fails, Ma1 = 0 (the beta = 0 estimate). If gamma is
-    not greater than 1, which cannot occur for a gas, the estimate is the
-    station 1 state itself.
-
-    For an ideal gas the estimate is exact, up to the bisection tolerance.
-
-    Args:
-        T1: Temperature at station 1, K.
-        rho1: Molar density at station 1, mol/m^3.
-        d1: Derived quantities at station 1.
-        q: Effective area ratio Cd beta^2; 0 <= q < 1.
-
-    Returns:
-        (ln T*, ln rho*), with T* in K and rho* in mol/m^3.
-
-    """
-    gamma: float = d1.W / d1.Q  # c_p / c_v >= 1 for a stable state
-    if gamma > 1.0:
-        # Ideal-gas estimate: subsonic Ma1 from the area-Mach relation
-        Ma1: float = 0.0  # beta = 0 estimate, if the ideal-gas one fails
-        if q > 0.0:
-            status, Ma1_est = bisect(
-                lambda Ma: mach_area_residual(Ma, q, gamma), 0.0, 1.0
-            )
-            if status == Status.OK:
-                Ma1 = Ma1_est
-        gamma_m1: float = gamma - 1.0
-        T0_T1_est: float = 1.0 + 0.5 * gamma_m1 * Ma1 * Ma1
-        T0_est: float = T1 * T0_T1_est
-        rho0_est: float = rho1 * T0_T1_est ** (1.0 / gamma_m1)
-        x0: tuple[float, float] = initial_guess(T0_est, rho0_est, gamma)
-    else:
-        # No ideal-gas estimate (c_p = c_v cannot occur for a gas):
-        # start from the station 1 state
-        x0 = (math.log(T1), math.log(rho1))
-    return x0
-
-
-def reference_response(
-    d_ref: Derived, T_ref: float, dlnp: float, dlnT: float
-) -> tuple[float, float, float]:
-    """Return how a reference state fixed by (p, T) moves when p and T do.
-
-    For relative changes dlnp = d ln p and dlnT = d ln T,
-
-        d ln rho = (Z dlnp - B dlnT) / Q
-        d(h/R)   = T [(H - D_tau H) dlnT + D_delta H d ln rho]
-        dsigma   = C dlnT - B d ln rho
-
-    from p = rho R T Z and the definitions of Q, B, C, and H, computed in
-    that order, since d(h/R) and dsigma depend on d ln rho. The result is
-    returned in the same order. d(h/R) and dsigma are the reference-state
-    changes that sonic_response takes; static inputs also need d ln rho,
-    through k = (q / rho1)^2.
-
-    Args:
-        d_ref: Derived quantities at the reference state.
-        T_ref: Temperature of the reference state, K.
-        dlnp: Relative change in pressure, d ln p.
-        dlnT: Relative change in temperature, d ln T.
-
-    Returns:
-        A tuple (dlnrho, dh_R, dsigma): the change in ln rho
-        (dimensionless), in h/R (K), and in s/R (dimensionless).
-
-    """
-    dlnrho: float = (d_ref.Z * dlnp - d_ref.B * dlnT) / d_ref.Q
-    dh_R: float = T_ref * (
-        (d_ref.H - d_ref.Dt_H) * dlnT + d_ref.Dd_H * dlnrho
-    )  # K
-    dsigma: float = d_ref.C * dlnT - d_ref.B * dlnrho
-    return (dlnrho, dh_R, dsigma)
