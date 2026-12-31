@@ -87,6 +87,7 @@ uses [Semantic Versioning](https://semver.org/).
   theta = B / C at the reference state, instead of an ideal-gas exponent
   (W, or W / Q for static inputs). Exact for an ideal gas as before; far
   fewer Newton steps for dense and near-critical real gases
+- `Status.NEGATIVE_PRESSURE`
 
 ### Fixed
 
@@ -101,6 +102,9 @@ uses [Semantic Versioning](https://semver.org/).
 - Static inputs near the critical point no longer fail to converge
   because of the starting estimate (for example carbon dioxide at 6 MPa,
   320 K)
+- A sonic root with negative pressure (a liquid branch under tension) is
+  rejected with `NEGATIVE_PRESSURE`, where it was previously reported as
+  a failed throat saturation check (`INVALID_INPUT`)
 
 ## [0.1.0] - 2026-12-25
 

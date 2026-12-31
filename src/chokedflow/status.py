@@ -42,6 +42,8 @@ class Status(IntEnum):
         THERMALLY_UNSTABLE: A state with c_v = T (ds/dT)_rho <= 0
             (C <= 0) was encountered, which no stable single-phase state
             has.
+        NEGATIVE_PRESSURE: A converged state has p <= 0 (Z <= 0): a liquid
+            branch under tension, not the gas the flow model describes.
 
     """
 
@@ -56,6 +58,7 @@ class Status(IntEnum):
     NO_SATURATION = 8  # no two-phase region at this T (ideal gas, or T >= T_c)
     COMPRESSED_LIQUID = 9  # liquid-like state: T < T_c and p >= p_c
     THERMALLY_UNSTABLE = 10  # c_v = T ds/dT|_rho <= 0 encountered
+    NEGATIVE_PRESSURE = 11  # p = rho R T Z <= 0 at a converged state
 
 
 class Checks(IntFlag):

@@ -59,6 +59,8 @@ def state_from_pT(
     This function does not test phase; that is the job of the checks in
     validation.
 
+    The Z > 0 stability condition follow from p > 0, rho > 0, and T > 0.
+
     Args:
         backend: Property backend.
         R: Gas constant of the backend's equation of state, J/(mol-K).
@@ -169,6 +171,7 @@ def state_from_hs(
         - Status.MECHANICALLY_UNSTABLE: the converged state has Q <= 0.
         - Status.THERMALLY_UNSTABLE: the converged state has Q > 0 but
           C <= 0.
+        - Status.NEGATIVE_PRESSURE: converged to a stable root with Z <= 0.
         - Status.INVALID_INPUT: h_R, sigma, or x0 not finite.
         - Any non-OK status from the backend or the 2x2 solve.
 
@@ -214,6 +217,9 @@ def state_from_hs(
             if not (d.C > 0.0):
                 # Thermally unstable: c_v = T ds/dT|_rho <= 0 encountered
                 return (Status.THERMALLY_UNSTABLE, NAN, NAN, NAN_DERIVED, ii)
+            if not (d.Z > 0.0):
+                # Negative pressure: p = rho R T Z <= 0 encountered
+                return (Status.NEGATIVE_PRESSURE, NAN, NAN, NAN_DERIVED, ii)
             # Success!
             return (Status.OK, T, rho, d, ii)
         # Otherwise, keep iterating...
