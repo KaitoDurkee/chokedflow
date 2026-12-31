@@ -25,6 +25,8 @@ uses [Semantic Versioning](https://semver.org/).
   throat and the derived stagnation state are flagged with their values
   kept. A convention for pure and pseudo-pure fluids
 - `validation.check_compressed_liquid`
+- `Status.THERMALLY_UNSTABLE`: a state with c_v <= 0 (C <= 0) was
+  encountered
 - Static inputs (`StaticInput`: p1, T1 at the upstream pressure tap),
   solved with the approach velocity from continuity with the actual mass
   flow; the stagnation state (`p0`, `T0`, `rho0`) and C* are derived from
@@ -84,6 +86,12 @@ uses [Semantic Versioning](https://semver.org/).
 
 - README no longer describes the equation-of-state range checks as opt-in;
   they run by default
+- `run()` no longer raises `ValueError` when the sonic solve converges to
+  an unstable root with W < 0. A converged sonic, stagnation, or station 1
+  state must now be stable (Q > 0 and C > 0, so W > 0): unstable roots are
+  rejected with `MECHANICALLY_UNSTABLE` or `THERMALLY_UNSTABLE` at every
+  check level, where they were previously reported as OK or as a failed
+  saturation check
 
 ## [0.1.0] - 2026-12-25
 

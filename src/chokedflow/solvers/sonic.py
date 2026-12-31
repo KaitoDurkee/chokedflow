@@ -188,6 +188,10 @@ def solve_sonic(
         - Status.OK: converged.
         - Status.NOT_CONVERGED: opts.max_iter steps taken without meeting
           tol_F; x, d, and F_norm are the last evaluated state.
+        - Status.MECHANICALLY_UNSTABLE: converged to a root with Q <= 0;
+          x, d, and F_norm are those of the rejected root.
+        - Status.THERMALLY_UNSTABLE: converged to a root with Q > 0 but
+          C <= 0; x, d, and F_norm are those of the rejected root.
         - Status.SINGULAR_JACOBIAN: the Newton system could not be solved;
           x, d, and F_norm are the state at which it failed.
         - Any non-OK status returned by the backend; x and F_norm are NaN
@@ -208,7 +212,15 @@ def solve_sonic(
         # Catch NaNs, if one appears
         Fn: float = max(aF1, aF2) if (aF1 == aF1 and aF2 == aF2) else NAN
         if aF1 < opts.tol_F and aF2 < opts.tol_F:  # split for NaN safety
-            # Solver tolerance has been met - success!
+            # Solver tolerance has been met - check for stability before
+            # returning success
+            if not (d.Q > 0.0):
+                # Mechanically unstable: dp/drho|_T <= 0 encountered
+                return (Status.MECHANICALLY_UNSTABLE, x, d, ii, Fn)
+            if not (d.C > 0.0):
+                # Thermally unstable: c_v = T ds/dT|_rho <= 0 encountered
+                return (Status.THERMALLY_UNSTABLE, x, d, ii, Fn)
+            # Success!
             return (Status.OK, x, d, ii, Fn)
         # Otherwise, keep iterating...
         if ii == opts.max_iter:
