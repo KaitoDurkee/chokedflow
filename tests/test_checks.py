@@ -138,7 +138,9 @@ def test_default_result_records_none():
 
 def test_compressed_liquid_status_appended():
     assert Status.COMPRESSED_LIQUID == 9
-    assert list(Status)[-1] == Status.COMPRESSED_LIQUID
+    members = list(Status)
+    after = members[members.index(Status.NO_SATURATION) + 1]
+    assert after == Status.COMPRESSED_LIQUID
 
 
 @pytest.mark.parametrize(

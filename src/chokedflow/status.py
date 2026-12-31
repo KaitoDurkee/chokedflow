@@ -26,8 +26,9 @@ class Status(IntEnum):
         OUT_OF_RANGE: A state lies outside the equation of state's validity
             limits.
         TWO_PHASE: A state lies at or inside the saturation dome.
-        MECHANICALLY_UNSTABLE: A state with (dp/drho)_T <= 0 was
-            encountered.
+        MECHANICALLY_UNSTABLE: A state with (dp/drho)_T <= 0 (Q <= 0) was
+            encountered: a negative isothermal compressibility, which no
+            stable single-phase state has.
         BACKEND_ERROR: The property backend failed internally.
         INVALID_INPUT: An input was not finite or outside its allowed range.
         NO_SATURATION: No two-phase region exists at the given temperature
@@ -38,6 +39,9 @@ class Status(IntEnum):
             outside the single-phase gas flow the solvers model. A
             convention for pure and pseudo-pure fluids; subcritical liquid
             is caught by the saturation check instead.
+        THERMALLY_UNSTABLE: A state with c_v = T (ds/dT)_rho <= 0
+            (C <= 0) was encountered, which no stable single-phase state
+            has.
 
     """
 
@@ -51,6 +55,7 @@ class Status(IntEnum):
     INVALID_INPUT = 7
     NO_SATURATION = 8  # no two-phase region at this T (ideal gas, or T >= T_c)
     COMPRESSED_LIQUID = 9  # liquid-like state: T < T_c and p >= p_c
+    THERMALLY_UNSTABLE = 10  # c_v = T ds/dT|_rho <= 0 encountered
 
 
 class Checks(IntFlag):

@@ -76,6 +76,7 @@ def state_from_pT(
         - Status.NOT_CONVERGED: opts.max_iter steps taken without meeting
           tol_F; rho and d are the last evaluated state.
         - Status.MECHANICALLY_UNSTABLE: an iterate had Q <= 0.
+        - Status.THERMALLY_UNSTABLE: the converged state has C <= 0.
         - Status.INVALID_INPUT: p or T not finite and positive.
         - Any non-OK status returned by the backend.
 
@@ -101,8 +102,14 @@ def state_from_pT(
 
         F: float = rho * R * T * Z / p - 1.0
         if abs(F) < opts.tol_F:
-            # Solver tolerance has been met - success!
-            return (Status.OK, rho, derived(Lr, L0, T, rho), ii)
+            # Solver tolerance has been met - check for stability before
+            # returning success
+            d: Derived = derived(Lr, L0, T, rho)
+            if not (d.C > 0.0):
+                # Thermally unstable: c_v = T ds/dT|_rho <= 0 encountered
+                return (Status.THERMALLY_UNSTABLE, NAN, NAN_DERIVED, ii)
+            # Success!
+            return (Status.OK, rho, d, ii)
         # Otherwise, keep iterating...
         if ii == opts.max_iter:
             break  # Out of steps: save compute, don't take another step
@@ -159,6 +166,9 @@ def state_from_hs(
         - Status.OK: converged.
         - Status.NOT_CONVERGED: opts.max_iter steps taken without meeting
           tol_F; T, rho, and d are the last evaluated state.
+        - Status.MECHANICALLY_UNSTABLE: the converged state has Q <= 0.
+        - Status.THERMALLY_UNSTABLE: the converged state has Q > 0 but
+          C <= 0.
         - Status.INVALID_INPUT: h_R, sigma, or x0 not finite.
         - Any non-OK status from the backend or the 2x2 solve.
 
@@ -190,7 +200,21 @@ def state_from_hs(
         # Both comparisons are False for NaN, so a NaN residual never counts
         # as converged
         if abs(F1) < opts.tol_F and abs(F2) < opts.tol_F:
-            # Solver tolerance has been met - success!
+            # Solver tolerance has been met - check for stability before
+            # returning success
+            if not (d.Q > 0.0):
+                # Mechanically unstable: dp/drho|_T <= 0 encountered
+                return (
+                    Status.MECHANICALLY_UNSTABLE,
+                    NAN,
+                    NAN,
+                    NAN_DERIVED,
+                    ii,
+                )
+            if not (d.C > 0.0):
+                # Thermally unstable: c_v = T ds/dT|_rho <= 0 encountered
+                return (Status.THERMALLY_UNSTABLE, NAN, NAN, NAN_DERIVED, ii)
+            # Success!
             return (Status.OK, T, rho, d, ii)
         # Otherwise, keep iterating...
         if ii == opts.max_iter:
