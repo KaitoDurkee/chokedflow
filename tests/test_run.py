@@ -44,8 +44,8 @@ from chokedflow.options import SolverOptions
 from chokedflow.results import Result
 from chokedflow.solvers.sonic import (
     critical_flow_function,
-    initial_guess,
     solve_sonic,
+    stagnation_initial_guess,
 )
 from chokedflow.solvers.stagnation import run
 from chokedflow.status import Checks, Status
@@ -216,7 +216,13 @@ def _pipeline(be, p0, T0):
     assert status == Status.OK
     d0 = derived(Lr, L0, T0, rho0)
     status, x, d, _, _ = solve_sonic(
-        be, T0 * d0.H, d0.S, PURE, T0, initial_guess(T0, rho0, d0.W), OPTS
+        be,
+        T0 * d0.H,
+        d0.S,
+        PURE,
+        T0,
+        stagnation_initial_guess(T0, rho0, d0),
+        OPTS,
     )
     assert status == Status.OK
     return rho0, math.exp(x[0]), math.exp(x[1]), d
@@ -290,14 +296,16 @@ def test_warm_start_from_previous_result():
     assert warm.C_star == pytest.approx(cold.C_star, rel=1e-14)
 
 
-def test_warm_start_from_neighbor_saves_steps():
+def test_warm_start_from_neighbor_no_worse():
+    """A neighbor's throat state is at least as good a start as the
+    polytropic estimate (which is already close for the virial gas)."""
     be = VirialBackend(5.0e-5)
     prev = run(be, StagnationInput(20.0e6, T0_VIRIAL), PURE, OPTS)
     inp = StagnationInput(20.2e6, T0_VIRIAL)
     cold = run(be, inp, PURE, OPTS)
     warm = run(be, inp, PURE, OPTS, guess=(prev.T_star, prev.rho_star))
     assert warm.status == Status.OK
-    assert warm.iterations < cold.iterations
+    assert warm.iterations <= cold.iterations
     assert warm.C_star == pytest.approx(cold.C_star, rel=REL_PIPE)
 
 
