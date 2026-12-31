@@ -15,18 +15,19 @@ Contract tested here:
     T > T_triple (the sublimation temperature there is always below
     T_triple), TWO_PHASE otherwise, margin NaN;
   - backend failures passed through, margin NaN.
-- validation.check_state(backend, p, T, z, where, p_label, T_label)
-  returns (status, margin, note): it always runs the EOS range check and
-  then the saturation check; the first failure sets the status (range
-  first), every failure adds a note (joined with '; '), and the note is
-  empty when both pass.
-- run() applies check_state at CheckLevel.BASIC and above:
+- validation.check_state(backend, p, T, z, checks, where, p_label, T_label)
+  returns (status, margin, note): it runs the checks enabled in checks, in
+  the order EOS range, compressed liquid, saturation; the first failure
+  sets the status, every failure adds a note (joined with '; '), and the
+  note is empty when all pass. The tests here use Checks.BASIC; the flags
+  are tested one by one in test_checks.py.
+- run() applies check_state with opts.checks (Checks.BASIC by default):
   - stagnation state: a failure stops before solving, with the margin
     recorded;
   - throat state: a failure is flagged but the values are kept, and
     Result.sat_margin_K holds the throat margin;
   - when both checks fail, the status is the range check's;
-  - at CheckLevel.NONE nothing is checked and sat_margin_K stays NaN.
+  - at Checks.NONE nothing is checked and sat_margin_K stays NaN.
 
 Toy cases use SaturatingBackend (ideal gas with a prescribed dew line), so
 every branch has an exact expected margin. CoolProp cases check the same
@@ -42,14 +43,14 @@ from chokedflow.backends.ideal import IdealGasBackend
 from chokedflow.inputs import StagnationInput
 from chokedflow.options import SolverOptions
 from chokedflow.solvers.stagnation import run
-from chokedflow.status import CheckLevel, Status
+from chokedflow.status import Checks, Status
 from chokedflow.validation import check_state, saturation_margin
 from toy_backends import SaturatingBackend
 
 PURE = (1.0,)
 OPTS = SolverOptions()  # BASIC by default
-OPTS_NONE = dataclasses.replace(OPTS, checks=CheckLevel.NONE)
-OPTS_FULL = dataclasses.replace(OPTS, checks=CheckLevel.FULL)
+OPTS_NONE = dataclasses.replace(OPTS, checks=Checks.NONE)
+OPTS_FULL = dataclasses.replace(OPTS, checks=Checks.FULL)
 P_RATIO = (5.0 / 6.0) ** 3.5  # ideal gamma = 1.4: p* / p0
 T_RATIO = 5.0 / 6.0  # T* / T0
 ABS_K = 1e-9  # margins from closed forms
@@ -147,7 +148,7 @@ def test_margin_invalid_pressure_passes_through():
 
 
 def _check(be, p, T):
-    return check_state(be, p, T, PURE, 'station 1', 'p1', 'T1')
+    return check_state(be, p, T, PURE, Checks.BASIC, 'station 1', 'p1', 'T1')
 
 
 def test_check_state_both_pass():

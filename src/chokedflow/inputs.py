@@ -10,8 +10,8 @@ serve a whole batch of runs:
 - Meter: the flow restriction's geometry and discharge coefficient.
 - TemperatureProbe: the temperature probe's recovery factor.
 
-Records are plain containers: nothing is validated on construction. Range
-checks are applied by the solvers according to the requested check level.
+Records are plain containers: nothing is validated on construction. Validity
+checks are applied by the solvers according to the requested check flags.
 """
 
 import math

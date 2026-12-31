@@ -18,9 +18,9 @@ import pytest
 
 from chokedflow.inputs import Mode
 from chokedflow.results import Result
-from chokedflow.status import CheckLevel, Status
+from chokedflow.status import Checks, Status
 
-ENUM_FIELDS = {'status': Status, 'mode': Mode, 'checks': CheckLevel}
+ENUM_FIELDS = {'status': Status, 'mode': Mode, 'checks': Checks}
 
 
 def _sample():
@@ -38,7 +38,7 @@ def _sample():
         C_star=0.6847,
         iterations=3,
         residual_norm=2.0e-15,
-        checks=CheckLevel.BASIC,
+        checks=Checks.BASIC,
         backend='ideal',
         backend_version='1',
         fluid_id='nitrogen',

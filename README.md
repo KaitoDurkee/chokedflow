@@ -36,11 +36,12 @@ elevated pressure or low temperature.
 - Opt-in sensitivities for uncertainty propagation: d ln C\* with respect
   to ln p0 and ln T0, and d ln mdot with respect to the logarithms of the
   measured pressure and temperature, Cd, and the throat and pipe diameters
-- Equation-of-state range and saturation-margin checks at every state the
-  solve passes through (the measured upstream state, the throat, and, for
-  static inputs, the derived stagnation state), on by default: states
-  outside the EOS limits, at or inside the saturation dome, or possibly
-  solid are flagged with explicit status codes instead of exceptions in the
+- Equation-of-state range, compressed-liquid, and saturation-margin checks
+  at every state the solve passes through (the measured upstream state,
+  the throat, and, for static inputs, the derived stagnation state), on by
+  default and selectable one by one: states outside the EOS limits,
+  liquid-like, at or inside the saturation dome, or possibly solid are
+  flagged with explicit status codes instead of exceptions in the
   numerical kernel
 - Ideal-gas backend for closed-form checks and teaching
 

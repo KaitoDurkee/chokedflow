@@ -24,7 +24,7 @@ from chokedflow.solvers.sonic import (
     sonic_response,
 )
 from chokedflow.states import state_from_pT
-from chokedflow.status import CheckLevel, Status
+from chokedflow.status import Status
 from chokedflow.validation import check_state
 
 
@@ -104,10 +104,10 @@ def run(
 
     1. Input guards (always): p0, T0, and guess, if given, must be finite
        and positive.
-    2. EOS range and saturation checks of the stagnation state
-       (CheckLevel.BASIC and above); both always run, the range check's
-       status takes precedence, and a state out of range, at or inside the
-       saturation dome, or possibly solid stops before solving.
+    2. Checks of the stagnation state enabled in opts.checks (EOS range,
+       compressed liquid, saturation, in that order); the first failure
+       sets the status, and a state out of range, liquid-like, at or
+       inside the saturation dome, or possibly solid stops before solving.
     3. Stagnation state: rho0 from (p0, T0), then sigma0 = S and
        h0/R = T0 H.
     4. Starting point: the logarithms of guess, or the ideal-gas estimate.
@@ -115,13 +115,13 @@ def run(
     6. Throat properties: T*, rho*, p* = rho* R T* Z*,
        a* = sqrt(W* R T* / M), G* = rho* M a*, and C*; and
        mdot = Cd A* G* if a meter is given.
-    7. The same checks of the throat state (CheckLevel.BASIC and above);
-       a throat that fails either is flagged but keeps its values and its
-       sensitivities, and sat_margin_K holds the throat margin.
+    7. The same checks of the throat state; a throat that fails one is
+       flagged but keeps its values and its sensitivities, and
+       sat_margin_K holds the throat margin.
     8. Sensitivities of ln C* and ln mdot to ln p0 and ln T0, if
        opts.sensitivities is set.
 
-    Physical failures never raise. Inputs, mode, check level, and
+    Physical failures never raise. Inputs, mode, check flags, and
     provenance are recorded on every result. Any solve failure leaves
     every state property NaN, while iterations and residual_norm still
     report the sonic solve's progress. message explains every failure and
@@ -132,7 +132,7 @@ def run(
         inp: Stagnation pressure p0 (Pa) and temperature T0 (K).
         z: Mole fractions, passed through to the backend.
         opts: Solver options: tolerances, iteration and step limits,
-            check level, and whether to compute sensitivities.
+            check flags, and whether to compute sensitivities.
         guess: Optional starting point (T*, rho*) in K and mol/m^3, such
             as the throat state of a neighboring solution. If None, the
             ideal-gas estimate is used.
@@ -141,12 +141,19 @@ def run(
             it sets mdot. If None, mdot is NaN.
 
     Returns:
-        A Result. Status is OK; INVALID_INPUT for a bad p0, T0, or guess;
-        OUT_OF_RANGE if a checked state is outside the EOS limits;
-        TWO_PHASE if a checked state is at or inside the saturation dome,
-        or below the triple-point pressure and at or below T_triple;
-        BACKEND_ERROR if the saturation check fails; or the status of the
-        failed stagnation-density or sonic solve.
+        A Result. Its status is:
+
+        - Status.OK: solved, and every enabled check passed.
+        - Status.INVALID_INPUT: p0, T0, or guess is not finite and
+          positive.
+        - Status.OUT_OF_RANGE: a checked state is outside the EOS limits.
+        - Status.COMPRESSED_LIQUID: a checked state is liquid-like
+          (T < T_c and p >= p_c).
+        - Status.TWO_PHASE: a checked state is at or inside the saturation
+          dome, or below the triple-point pressure and at or below
+          T_triple.
+        - Status.BACKEND_ERROR: the saturation check failed.
+        - The status of the failed stagnation-density or sonic solve.
 
     """
     p0: float = inp.p0
@@ -182,19 +189,17 @@ def run(
         return res
 
     c: FluidConstants = backend.constants()
-    basic: bool = opts.checks >= CheckLevel.BASIC
     status: Status
-    if basic:
-        margin: float  # K
-        note: str
-        status, margin, note = check_state(
-            backend, p0, T0, z, 'stagnation', 'p0', 'T0'
-        )
-        res.sat_margin_K = margin
-        if status != Status.OK:
-            res.status = status
-            res.message = note
-            return res
+    margin: float  # K
+    note: str
+    status, margin, note = check_state(
+        backend, p0, T0, z, opts.checks, 'stagnation', 'p0', 'T0'
+    )
+    res.sat_margin_K = margin
+    if status != Status.OK:
+        res.status = status
+        res.message = note
+        return res
 
     # Calculate stagnation state (rho0, sigma0, h0)
     rho0: float
@@ -246,14 +251,13 @@ def run(
     res.mdot = mass_flow(res.G_star, meter)  # kg/s, actual mass flow rate
     res.status = Status.OK
 
-    if basic:
-        status, margin, note = check_state(
-            backend, p_star, T_star, z, 'throat', 'p*', 'T*'
-        )
-        res.sat_margin_K = margin
-        if status != Status.OK:
-            res.status = status
-            res.message = note
+    status, margin, note = check_state(
+        backend, p_star, T_star, z, opts.checks, 'throat', 'p*', 'T*'
+    )
+    res.sat_margin_K = margin
+    if status != Status.OK:
+        res.status = status
+        res.message = note
 
     if opts.sensitivities:
         J: tuple[float, float, float, float] = jacobian(d, T_star, T0)

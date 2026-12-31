@@ -19,10 +19,11 @@ of diameter d, so the gas approaches with velocity u1. Contract tested here:
   the derived (p0, T0). With beta = 0 (or no meter) the result equals a
   stagnation solve at (p1, T1).
 - mdot = Cd (pi d^2 / 4) G*, NaN without a meter.
-- Checks (CheckLevel.BASIC and above): station 1 is checked first (EOS
-  range and saturation) and a failure stops before solving; the throat is
-  checked next and a failure is flagged with the values kept; the derived
-  stagnation state gets an EOS range check only, also flagged. The first
+- Checks (the flags in opts.checks; all of them in Checks.BASIC): station 1
+  is checked first (EOS range, compressed liquid, and saturation) and a
+  failure stops before solving; the throat is checked next and a failure
+  is flagged with the values kept; the derived stagnation state gets the
+  EOS range and compressed-liquid checks only, also flagged. The first
   failure sets the status; sat_margin_K is the throat margin, or the
   station 1 margin if the solve stopped there.
 - Sensitivities (opts.sensitivities): d ln mdot / d ln of p1, T1, Cd, d,
@@ -49,7 +50,7 @@ from chokedflow.options import SolverOptions
 from chokedflow.results import Result
 from chokedflow.solvers import stagnation
 from chokedflow.solvers.static import run
-from chokedflow.status import CheckLevel, Status
+from chokedflow.status import Checks, Status
 from toy_backends import (
     FailingBackend,
     LimitedBackend,
@@ -61,7 +62,16 @@ PURE = (1.0,)
 R = R_UNIVERSAL
 M = 0.028
 OPTS = SolverOptions()
-OPTS_NONE = dataclasses.replace(OPTS, checks=CheckLevel.NONE)
+OPTS_NONE = dataclasses.replace(OPTS, checks=Checks.NONE)
+# Presets and single flags; iterating Checks itself yields only single flags
+CHECK_SETTINGS = [
+    Checks.NONE,
+    Checks.EOS_RANGE,
+    Checks.COMPRESSED_LIQUID,
+    Checks.SATURATION,
+    Checks.BASIC,
+    Checks.FULL,
+]
 OPTS_SENS = dataclasses.replace(OPTS, sensitivities=True)
 TIGHT = dataclasses.replace(OPTS, tol_F=1e-14, max_iter=100)
 
@@ -340,7 +350,7 @@ def test_no_meter_recorded_as_used():
     assert res.u1 == 0.0
 
 
-@pytest.mark.parametrize('level', list(CheckLevel))
+@pytest.mark.parametrize('level', CHECK_SETTINGS)
 def test_check_level_recorded(level):
     opts = dataclasses.replace(OPTS, checks=level)
     res = run(_ideal(1.4), StaticInput(P1, T1), PURE, opts)
@@ -377,7 +387,7 @@ def test_clean_success_has_empty_message():
 BAD = [0.0, -1.0, math.nan, math.inf]
 
 
-@pytest.mark.parametrize('level', list(CheckLevel))
+@pytest.mark.parametrize('level', CHECK_SETTINGS)
 @pytest.mark.parametrize('bad', BAD)
 def test_invalid_pressure(level, bad):
     opts = dataclasses.replace(OPTS, checks=level)
@@ -385,7 +395,7 @@ def test_invalid_pressure(level, bad):
     _assert_failed(res, Status.INVALID_INPUT)
 
 
-@pytest.mark.parametrize('level', list(CheckLevel))
+@pytest.mark.parametrize('level', CHECK_SETTINGS)
 @pytest.mark.parametrize('bad', BAD)
 def test_invalid_temperature(level, bad):
     opts = dataclasses.replace(OPTS, checks=level)
