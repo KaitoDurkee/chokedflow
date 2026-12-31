@@ -14,7 +14,7 @@ tested here:
 - Any solve failure (stagnation density or sonic state) gives that status
   and NaN for every computed state property. iterations and residual_norm
   still report how far the solve got.
-- guess is a physical (T*, rho*) pair in K and mol/m^3. A non-finite or
+- guess is a physical (T*, rho*) pair in K and kg/m^3. A non-finite or
   non-positive guess gives INVALID_INPUT.
 - message adds what status cannot say. Every non-OK result has a
   non-empty message (where and why it failed). An OK result has an empty
@@ -85,14 +85,16 @@ REL_PIPE = 1e-12  # run vs. the kernel pipeline called by hand
 # Every state property that must be NaN when the solve fails
 STATE_FIELDS = [
     'rho0',
+    'rho0_molar',
     'T_star',
     'rho_star',
+    'rho_star_molar',
     'p_star',
     'a_star',
     'G_star',
     'C_star',
 ]
-THROAT_FIELDS = STATE_FIELDS[1:]
+THROAT_FIELDS = STATE_FIELDS[2:]
 
 
 def _ideal(gamma, M=M):
@@ -109,9 +111,11 @@ def _closed_form(gamma, p0, T0):
         (gamma + 1.0) / (2.0 * (gamma - 1.0))
     )
     return {
-        'rho0': rho0,
+        'rho0': rho0 * M,
+        'rho0_molar': rho0,
         'T_star': T,
-        'rho_star': rho,
+        'rho_star': rho * M,
+        'rho_star_molar': rho,
         'p_star': rho * R * T,
         'a_star': a,
         'G_star': rho * M * a,
@@ -234,9 +238,9 @@ def test_virial_matches_pipeline(B, p0):
     res = run(be, StagnationInput(p0, T0_VIRIAL), PURE, OPTS)
     assert res.status == Status.OK
     rho0, T, rho, d = _pipeline(be, p0, T0_VIRIAL)
-    assert res.rho0 == pytest.approx(rho0, rel=1e-11)
+    assert res.rho0_molar == pytest.approx(rho0, rel=1e-11)
     assert res.T_star == pytest.approx(T, rel=REL_PIPE)
-    assert res.rho_star == pytest.approx(rho, rel=REL_PIPE)
+    assert res.rho_star_molar == pytest.approx(rho, rel=REL_PIPE)
     assert res.C_star == pytest.approx(
         critical_flow_function(R, p0, T0_VIRIAL, d.g), rel=REL_PIPE
     )
@@ -252,7 +256,7 @@ def test_virial_throat_identities(B, p0):
     gamma, M_toy = 1.3, 0.016  # VirialBackend defaults
     be = VirialBackend(B)
     res = run(be, StagnationInput(p0, T0_VIRIAL), PURE, OPTS)
-    T, rho = res.T_star, res.rho_star
+    T, rho = res.T_star, res.rho_star_molar
     b = B * rho
     W = (1.0 + 2.0 * b) + (1.0 + b) ** 2 * (gamma - 1.0)
     a = math.sqrt(W * R * T / M_toy)

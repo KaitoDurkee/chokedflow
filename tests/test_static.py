@@ -100,10 +100,13 @@ STATE_FIELDS = [
     'p0',
     'T0',
     'rho0',
+    'rho0_molar',
     'rho1',
+    'rho1_molar',
     'u1',
     'T_star',
     'rho_star',
+    'rho_star_molar',
     'p_star',
     'a_star',
     'G_star',
@@ -166,11 +169,14 @@ def _closed_form(gamma, p1, T1, meter):
     return {
         'p0': p0,
         'T0': T0,
-        'rho0': rho0,
-        'rho1': rho1,
+        'rho0': rho0 * M,
+        'rho0_molar': rho0,
+        'rho1': rho1 * M,
+        'rho1_molar': rho1,
         'u1': mach1 * math.sqrt(gamma * R * T1 / M),
         'T_star': T,
-        'rho_star': rho,
+        'rho_star': rho * M,
+        'rho_star_molar': rho,
         'p_star': rho * R * T,
         'a_star': a,
         'G_star': G,
@@ -306,10 +312,14 @@ def test_virial_continuity(B, p1, meter):
     M_be = be.constants().M
     A_star = 0.25 * math.pi * meter.d**2
     A1 = 0.25 * math.pi * meter.D**2
-    assert res.rho1 * M_be * res.u1 * A1 == pytest.approx(res.mdot, rel=REL)
-    assert res.mdot == pytest.approx(
-        meter.Cd * A_star * res.rho_star * M_be * res.a_star, rel=REL
+    assert res.rho1_molar * M_be * res.u1 * A1 == pytest.approx(
+        res.mdot, rel=REL
     )
+    assert res.mdot == pytest.approx(
+        meter.Cd * A_star * res.rho_star_molar * M_be * res.a_star, rel=REL
+    )
+    # the mass densities give the same mass flow directly
+    assert res.rho1 * res.u1 * A1 == pytest.approx(res.mdot, rel=REL)
 
 
 @pytest.mark.parametrize('meter', METERS, ids=METER_IDS)

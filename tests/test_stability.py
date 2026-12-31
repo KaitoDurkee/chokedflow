@@ -230,7 +230,8 @@ def test_state_from_hs_stable_still_ok():
 # ---------------------------------------------------------------------------
 
 STATE_FIELDS = (
-    'rho0', 'T_star', 'rho_star', 'p_star', 'a_star', 'G_star', 'C_star',
+    'rho0', 'rho0_molar', 'T_star', 'rho_star', 'rho_star_molar',
+    'p_star', 'a_star', 'G_star', 'C_star',
 )  # fmt: skip
 
 
@@ -253,6 +254,7 @@ def test_run_static_thermally_unstable_station1(opts):
     res = static.run(NEG_CV, StaticInput(1.0e6, 150.0), PURE, opts)
     _assert_unstable(res, Status.THERMALLY_UNSTABLE)
     assert math.isnan(res.rho1)
+    assert math.isnan(res.rho1_molar)
     assert math.isnan(res.u1)
 
 
@@ -263,8 +265,9 @@ def test_run_static_thermally_unstable_station1(opts):
 # raised ValueError there. For NegativeCvBackend at (2 MPa, 200 K), a root
 # at T* = 133.3 K has C < 0 (W > 0, so it was previously reported OK).
 VIRIAL_P0 = 0.5 * VIRIAL.p_max(300.0)
-VIRIAL_GUESS = (412.5, 8950.0)
-NEG_CV_GUESS = (133.0, 1520.0)
+# guesses are (T* in K, rho* in kg/m^3): molar density times M
+VIRIAL_GUESS = (412.5, 8950.0 * VIRIAL.constants().M)
+NEG_CV_GUESS = (133.0, 1520.0 * NEG_CV.constants().M)
 
 
 @pytest.mark.parametrize('opts', [OPTS, OPTS_NONE], ids=['BASIC', 'NONE'])
@@ -314,6 +317,10 @@ def test_run_coolprop_negative_pressure_root():
 
     be = CoolPropBackend('carbon_dioxide')
     res = stagnation.run(
-        be, StagnationInput(20.0e6, 330.0), PURE, OPTS, (225.7, 3412.0)
+        be,
+        StagnationInput(20.0e6, 330.0),
+        PURE,
+        OPTS,
+        (225.7, 3412.0 * be.constants().M),
     )
     _assert_unstable(res, Status.MECHANICALLY_UNSTABLE)
