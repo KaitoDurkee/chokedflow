@@ -132,9 +132,9 @@ def run(
        d < D (D may be inf), Cd must be finite and positive, and
        q = Cd beta^2 must be below 1, without which no subsonic inlet
        state exists.
-    2. EOS range and saturation checks of station 1 (CheckLevel.BASIC and
-       above); both always run, the range check's status takes
-       precedence, and a failure stops before solving.
+    2. Checks of station 1 enabled in opts.checks (EOS range, compressed
+       liquid, saturation, in that order); the first failure sets the
+       status and stops before solving.
     3. Station 1 state: rho1 from (p1, T1), then sigma1 = S, h1/R = T1 H,
        and k = (q / rho1)^2.
     4. Starting point: the logarithms of guess, or the ideal-gas
@@ -145,11 +145,9 @@ def run(
        s0 = s1, starting from station 1, then p0 = rho0 R T0 Z0.
     7. Results: u1 = q rho* a* / rho1, the throat properties, C* on the
        derived (p0, T0), and mdot = Cd A* G* if a meter is given.
-    8. Checks after solving (CheckLevel.BASIC and above): the throat's
-       EOS range and saturation, then the stagnation state's EOS range.
-       A failure is flagged but the values are kept; the first failure
-       sets the status, every failure adds a note, and sat_margin_K holds
-       the throat margin.
+    8. Checks after solving, as enabled in opts.checks: the throat's EOS
+       range, compressed liquid, and saturation, then the stagnation
+       state's EOS range and compressed liquid.
     9. Sensitivities of ln mdot to ln p1, ln T1, ln Cd, ln d, and ln D,
       if opts.sensitivities is set, from the implicit function theorem
       at the converged state; computed without a meter too, since none
@@ -176,12 +174,20 @@ def run(
             solve at (p1, T1), and mdot is NaN.
 
     Returns:
-        A Result. Status is OK; INVALID_INPUT for a bad p1, T1, guess, or
-        meter; OUT_OF_RANGE if a checked state is outside the EOS limits;
-        TWO_PHASE if a checked state is at or inside the saturation dome,
-        or below the triple-point pressure and at or below T_triple;
-        BACKEND_ERROR if the saturation check fails; or the status of the
-        failed station 1, sonic, or stagnation-state solve.
+        A Result. Its status is:
+
+        - Status.OK: solved, and every enabled check passed.
+        - Status.INVALID_INPUT: p1, T1, guess, or the meter is invalid
+          (see the input guards above).
+        - Status.OUT_OF_RANGE: a checked state is outside the EOS limits.
+        - Status.COMPRESSED_LIQUID: a checked state is liquid-like
+          (T < T_c and p >= p_c).
+        - Status.TWO_PHASE: a checked state is at or inside the saturation
+          dome, or below the triple-point pressure and at or below
+          T_triple.
+        - Status.BACKEND_ERROR: the saturation check failed.
+        - The status of the failed station 1, sonic, or stagnation-state
+          solve.
 
     """
     p1: float = inp.p1

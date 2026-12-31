@@ -104,10 +104,10 @@ def run(
 
     1. Input guards (always): p0, T0, and guess, if given, must be finite
        and positive.
-    2. EOS range and saturation checks of the stagnation state
-       (CheckLevel.BASIC and above); both always run, the range check's
-       status takes precedence, and a state out of range, at or inside the
-       saturation dome, or possibly solid stops before solving.
+    2. Checks of the stagnation state enabled in opts.checks (EOS range,
+       compressed liquid, saturation, in that order); the first failure
+       sets the status, and a state out of range, liquid-like, at or
+       inside the saturation dome, or possibly solid stops before solving.
     3. Stagnation state: rho0 from (p0, T0), then sigma0 = S and
        h0/R = T0 H.
     4. Starting point: the logarithms of guess, or the ideal-gas estimate.
@@ -115,9 +115,9 @@ def run(
     6. Throat properties: T*, rho*, p* = rho* R T* Z*,
        a* = sqrt(W* R T* / M), G* = rho* M a*, and C*; and
        mdot = Cd A* G* if a meter is given.
-    7. The same checks of the throat state (CheckLevel.BASIC and above);
-       a throat that fails either is flagged but keeps its values and its
-       sensitivities, and sat_margin_K holds the throat margin.
+    7. The same checks of the throat state; a throat that fails one is
+       flagged but keeps its values and its sensitivities, and
+       sat_margin_K holds the throat margin.
     8. Sensitivities of ln C* and ln mdot to ln p0 and ln T0, if
        opts.sensitivities is set.
 
@@ -141,12 +141,19 @@ def run(
             it sets mdot. If None, mdot is NaN.
 
     Returns:
-        A Result. Status is OK; INVALID_INPUT for a bad p0, T0, or guess;
-        OUT_OF_RANGE if a checked state is outside the EOS limits;
-        TWO_PHASE if a checked state is at or inside the saturation dome,
-        or below the triple-point pressure and at or below T_triple;
-        BACKEND_ERROR if the saturation check fails; or the status of the
-        failed stagnation-density or sonic solve.
+        A Result. Its status is:
+
+        - Status.OK: solved, and every enabled check passed.
+        - Status.INVALID_INPUT: p0, T0, or guess is not finite and
+          positive.
+        - Status.OUT_OF_RANGE: a checked state is outside the EOS limits.
+        - Status.COMPRESSED_LIQUID: a checked state is liquid-like
+          (T < T_c and p >= p_c).
+        - Status.TWO_PHASE: a checked state is at or inside the saturation
+          dome, or below the triple-point pressure and at or below
+          T_triple.
+        - Status.BACKEND_ERROR: the saturation check failed.
+        - The status of the failed stagnation-density or sonic solve.
 
     """
     p0: float = inp.p0
