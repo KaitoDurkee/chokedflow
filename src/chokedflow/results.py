@@ -9,7 +9,7 @@ from dataclasses import dataclass, fields
 from enum import Enum
 
 from chokedflow.inputs import Mode
-from chokedflow.status import CheckLevel, Status
+from chokedflow.status import Checks, Status
 
 SCHEMA_VERSION = 1
 NAN = float('nan')
@@ -21,7 +21,7 @@ class Result:
 
     Every field has a fixed meaning and units, so a Result maps directly to
     one row of tabular output. Values that were not computed are NaN. A
-    failed solve keeps its inputs, check level, and provenance, so every row
+    failed solve keeps its inputs, check flags, and provenance, so every row
     records what was attempted.
 
     Densities are molar, matching the kernel.
@@ -56,7 +56,7 @@ class Result:
         iterations: Newton steps taken by the sonic solve.
         residual_norm: Largest residual magnitude at the returned state;
             NaN if the solve did not reach a finite residual.
-        checks: Validation level that was applied.
+        checks: Check flags that were applied (a Checks value).
         sat_margin_K: Saturation margin T - T_dew(p), K: at the throat, or
             at the first checked state (stagnation or station 1) if the
             solve stops there; NaN when the state is supercritical, below
@@ -113,8 +113,8 @@ class Result:
     # solver diagnostics
     iterations: int = 0
     residual_norm: float = NAN
-    checks: CheckLevel = CheckLevel.NONE
-    # T - T_dew(p), K, at the throat or the first failed state
+    checks: Checks = Checks.NONE
+    # T - T_dew(p), K, at the throat OR where the solve stopped
     sat_margin_K: float = NAN
     # sensitivities (NaN unless requested)
     dlnCstar_dlnp0: float = NAN
@@ -137,8 +137,11 @@ class Result:
 
         Keys are the field names, in field order. Enum fields (status,
         mode, and checks) are written as their member names, which map
-        back with Enum[name]. Every other value is unchanged; NaN stays
-        NaN. The schema version belongs to the file, not the row.
+        back with Enum[name]. A combination of check flags with no preset
+        name is written as its flag names joined with '|' (for example
+        'EOS_RANGE|SATURATION'); split on '|' and combine the members with
+        | to map it back. Every other value is unchanged; NaN stays NaN.
+        The schema version belongs to the file, not the row.
 
         Returns:
             A new dict of {column_name: value}.

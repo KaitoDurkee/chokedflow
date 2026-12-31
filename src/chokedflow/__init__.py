@@ -14,11 +14,11 @@ from chokedflow.fluid import Fluid
 from chokedflow.inputs import Meter, Mode, StagnationInput, StaticInput
 from chokedflow.options import SolverOptions
 from chokedflow.results import Result
-from chokedflow.status import CheckLevel, Status
+from chokedflow.status import Checks, Status
 
 __all__ = [
     'Status',
-    'CheckLevel',
+    'Checks',
     'StagnationInput',
     'StaticInput',
     'Meter',

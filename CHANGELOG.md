@@ -9,15 +9,22 @@ uses [Semantic Versioning](https://semver.org/).
 ### Added
 
 - Saturation-margin check at the stagnation and throat states
-  (`CheckLevel.BASIC` and above), reported in `Result.sat_margin_K`; states
-  at or inside the saturation dome, or possibly solid below the triple-point
-  pressure, are flagged `TWO_PHASE`
+  (`Checks.SATURATION`, on by default), reported in `Result.sat_margin_K`;
+  states at or inside the saturation dome, or possibly solid below the
+  triple-point pressure, are flagged `TWO_PHASE`
 - `Backend.saturation_temperature`, and `T_triple` and `p_triple` in
   `FluidConstants`
 - `solvers.sonic.sonic_response`: the implicit-function step shared by the
   sensitivities of every input mode
-- `validation.check_state`: the EOS range and saturation checks of one
-  state, with a note for each failed check
+- `validation.check_state`: the enabled checks of one state, with a note
+  for each failed check
+- Compressed-liquid check (`Checks.COMPRESSED_LIQUID`, on by default):
+  liquid-like states (T < T_c and p >= p_c), which the single-phase gas
+  flow model does not describe, are flagged with the new status
+  `Status.COMPRESSED_LIQUID`. A supply state stops before solving; the
+  throat and the derived stagnation state are flagged with their values
+  kept. A convention for pure and pseudo-pure fluids
+- `validation.check_compressed_liquid`
 - Static inputs (`StaticInput`: p1, T1 at the upstream pressure tap),
   solved with the approach velocity from continuity with the actual mass
   flow; the stagnation state (`p0`, `T0`, `rho0`) and C* are derived from
@@ -67,6 +74,11 @@ uses [Semantic Versioning](https://semver.org/).
   `states.state_from_hs` uses the same order. Results are unchanged to
   rounding (the last bit of a few sensitivities), since the Newton step
   does not depend on the order of the equations
+- `CheckLevel` replaced by `Checks`, a set of flags: `EOS_RANGE`,
+  `COMPRESSED_LIQUID`, and `SATURATION` turn on one check each and combine
+  with `|`; the presets `NONE`, `BASIC` (all three, the default), and
+  `FULL` replace the old levels. `SolverOptions.checks` and `Result.checks`
+  take a `Checks` value, and `check_state` takes the flags to apply
 
 ### Fixed
 

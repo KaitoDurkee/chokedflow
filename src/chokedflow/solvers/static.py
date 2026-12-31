@@ -27,8 +27,12 @@ from chokedflow.solvers.sonic import (
     static_initial_guess,
 )
 from chokedflow.states import state_from_hs, state_from_pT
-from chokedflow.status import CheckLevel, Status
-from chokedflow.validation import check_eos_range, check_state
+from chokedflow.status import Checks, Status
+from chokedflow.validation import (
+    check_compressed_liquid,
+    check_eos_range,
+    check_state,
+)
 
 
 def sensitivities(
@@ -236,19 +240,17 @@ def run(
         return res
 
     c: FluidConstants = backend.constants()
-    basic: bool = opts.checks >= CheckLevel.BASIC
     status: Status
-    if basic:
-        margin: float  # K
-        note: str
-        status, margin, note = check_state(
-            backend, p1, T1, z, 'station 1', 'p1', 'T1'
-        )
-        res.sat_margin_K = margin
-        if status != Status.OK:
-            res.status = status
-            res.message = note
-            return res
+    margin: float  # K
+    note: str
+    status, margin, note = check_state(
+        backend, p1, T1, z, opts.checks, 'station 1', 'p1', 'T1'
+    )
+    res.sat_margin_K = margin
+    if status != Status.OK:
+        res.status = status
+        res.message = note
+        return res
 
     # Calculate static state (T1, rho1, sigma1, h1)
     rho1: float
@@ -325,14 +327,16 @@ def run(
     res.status = Status.OK
 
     notes: list[str] = []
-    if basic:
-        status, margin, note = check_state(
-            backend, p_star, T_star, z, 'throat', 'p*', 'T*'
-        )
-        res.sat_margin_K = margin
-        if status != Status.OK:
-            res.status = status
-            notes.append(note)
+
+    status, margin, note = check_state(
+        backend, p_star, T_star, z, opts.checks, 'throat', 'p*', 'T*'
+    )
+    res.sat_margin_K = margin
+    if status != Status.OK:
+        res.status = status
+        notes.append(note)
+
+    if Checks.EOS_RANGE in opts.checks:
         if check_eos_range(c, p0, T0) != Status.OK:
             if res.status == Status.OK:  # the throat takes precedence
                 res.status = Status.OUT_OF_RANGE
@@ -341,6 +345,14 @@ def run(
                 f'p0={p0!r}, T0={T0!r}; '
                 f'limits T_min={c.T_min!r}, T_max={c.T_max!r}, '
                 f'p_max={c.p_max!r}'
+            )
+    if Checks.COMPRESSED_LIQUID in opts.checks:
+        if check_compressed_liquid(c, p0, T0) != Status.OK:
+            if res.status == Status.OK:  # the throat takes precedence
+                res.status = Status.COMPRESSED_LIQUID
+            notes.append(
+                'stagnation state is compressed liquid: '
+                f'p0={p0!r}, T0={T0!r}; T_c={c.T_c!r}, p_c={c.p_c!r}'
             )
     res.message = '; '.join(notes)
 

@@ -6,14 +6,15 @@ calculation. They are separate from the crash guards at the entry of
 kernel functions, which always run.
 
 Each check returns a Status, and a margin where one is meaningful. None of
-them raise. check_state combines the EOS range and saturation checks of one
-state, as the solvers apply them at CheckLevel.BASIC (the default).
+them raise. check_state applies the checks enabled in a Checks value to one
+state, as the solvers do with SolverOptions.checks (Checks.BASIC, every
+physical check, by default).
 """
 
 from collections.abc import Sequence
 
 from chokedflow.backends.protocol import NAN, Backend, FluidConstants
-from chokedflow.status import Status
+from chokedflow.status import Checks, Status
 
 
 def check_eos_range(c: FluidConstants, p: float, T: float) -> Status:
@@ -33,6 +34,30 @@ def check_eos_range(c: FluidConstants, p: float, T: float) -> Status:
     """
     if not (c.T_min < T < c.T_max and p < c.p_max):
         return Status.OUT_OF_RANGE
+    return Status.OK
+
+
+def check_compressed_liquid(c: FluidConstants, p: float, T: float) -> Status:
+    """Check whether a state is liquid-like.
+
+    A convention for pure and pseudo-pure fluids: liquid-like if
+    T < T_c and p >= p_c. Below p_c, liquid is caught by the saturation
+    check instead. Uses only the cached constants; no EOS evaluation. A
+    NaN critical point (an ideal gas) always passes, since every
+    comparison with NaN is false.
+
+    Args:
+        c: Fluid constants from the backend.
+        p: Pressure, Pa.
+        T: Temperature, K.
+
+    Returns:
+        Status.COMPRESSED_LIQUID if T < T_c and p >= p_c, otherwise
+        Status.OK.
+
+    """
+    if T < c.T_c and p >= c.p_c:
+        return Status.COMPRESSED_LIQUID
     return Status.OK
 
 
@@ -90,74 +115,93 @@ def check_state(
     p: float,
     T: float,
     z: Sequence[float],
+    checks: Checks,
     where: str,
     p_label: str,
     T_label: str,
 ) -> tuple[Status, float, str]:
-    """Check a state against the EOS limits and for a saturation margin.
+    """Apply the enabled validity checks to one state.
 
-    Both checks always run, in priority order: the EOS range check, then
-    the saturation-margin check. The first failure sets the status, so a
-    state that fails both is OUT_OF_RANGE; every failure adds a note.
+    Runs the checks enabled in checks, in priority order: EOS range,
+    compressed liquid, then saturation margin. The first failure sets
+    the status; every failure adds a note. A disabled check adds no
+    note and does not affect the status.
 
     Args:
         backend: Property backend.
         p: Pressure, Pa.
         T: Temperature, K.
         z: Mole fractions; (1.0,) for a pure fluid.
+        checks: Which checks to apply; Checks.NONE applies none.
         where: Name of the state used in the notes, e.g. 'stagnation'
             or 'throat'.
         p_label: Label for p in the notes, e.g. 'p0' or 'p*'.
         T_label: Label for T in the notes, e.g. 'T0' or 'T*'.
 
     Returns:
-        A tuple (status, margin, note). Status is OK if both checks
-        pass, OUT_OF_RANGE if the state is outside the EOS limits, and
-        otherwise the status of the saturation check (TWO_PHASE, or a
-        passed-through backend failure). margin is the saturation margin
-        in K, as returned by saturation_margin, and is recorded even when
-        the range check fails. note joins the notes of every failed check
-        with '; ' and is empty when both pass.
+        A tuple (status, margin, note). Status is OK if every enabled
+        check passes, otherwise the status of the first failed check
+        (OUT_OF_RANGE, COMPRESSED_LIQUID, TWO_PHASE, or a passed-through
+        backend failure). margin is the saturation margin in K, as
+        returned by saturation_margin, or NaN if the saturation check is
+        off. The notes of every failed check  are joined in note with '; '
+        and is empty when all pass.
 
     """
     status: Status = Status.OK
     notes: list[str] = []
     c: FluidConstants = backend.constants()
-    # Check in priority order; the first failure sets the status
-    if check_eos_range(c, p, T) != Status.OK:
-        status = Status.OUT_OF_RANGE
-        notes.append(
-            f'{where} state outside EOS range: '
-            f'{p_label}={p!r}, {T_label}={T!r}; '
-            f'limits T_min={c.T_min!r}, T_max={c.T_max!r}, '
-            f'p_max={c.p_max!r}'
-        )
-    saturation_status: Status
-    margin: float  # K
-    saturation_status, margin = saturation_margin(backend, p, T, z)
-    if saturation_status != Status.OK:
-        if status == Status.OK:  # range check takes precedence
-            status = saturation_status
-        if saturation_status != Status.TWO_PHASE:
+    margin: float = NAN  # K; stays NaN unless the saturation check runs
+
+    # Enabled checks run in priority order; the first failure sets the status
+    if Checks.EOS_RANGE in checks:
+        if check_eos_range(c, p, T) != Status.OK:
+            status = Status.OUT_OF_RANGE
             notes.append(
-                f'{where} saturation check failed '
-                f'({saturation_status.name}) at '
-                f'{p_label}={p!r}, {T_label}={T!r}'
-            )
-        elif margin == margin:  # NaN check; dew line exists
-            notes.append(
-                f'{where} state at or inside the saturation dome: '
+                f'{where} state outside EOS range: '
                 f'{p_label}={p!r}, {T_label}={T!r}; '
-                f'dew temperature {T - margin!r} K, '
-                f'margin {margin!r} K'
+                f'limits T_min={c.T_min!r}, T_max={c.T_max!r}, '
+                f'p_max={c.p_max!r}'
             )
-        else:  # below the triple-point pressure
+
+    if Checks.COMPRESSED_LIQUID in checks:
+        if check_compressed_liquid(c, p, T) != Status.OK:
+            if status == Status.OK:  # earlier checks take precedence
+                status = Status.COMPRESSED_LIQUID
             notes.append(
-                f'{where} state may be solid: '
+                f'{where} state is compressed liquid: '
                 f'{p_label}={p!r}, {T_label}={T!r}; '
-                f'below p_triple={c.p_triple!r} and at or below '
-                f'T_triple={c.T_triple!r}'
+                f'T_c={c.T_c!r}, p_c={c.p_c!r}'
             )
+
+    if Checks.SATURATION in checks:
+        saturation_status: Status
+        saturation_status, margin = saturation_margin(backend, p, T, z)
+        if saturation_status != Status.OK:
+            if status == Status.OK:  # earlier checks take precedence
+                status = saturation_status
+
+            if saturation_status != Status.TWO_PHASE:
+                notes.append(
+                    f'{where} saturation check failed '
+                    f'({saturation_status.name}) at '
+                    f'{p_label}={p!r}, {T_label}={T!r}'
+                )
+            elif margin == margin:  # NaN check; dew line exists
+                notes.append(
+                    f'{where} state at or inside the saturation dome: '
+                    f'{p_label}={p!r}, {T_label}={T!r}; '
+                    f'dew temperature {T - margin!r} K, '
+                    f'margin {margin!r} K'
+                )
+            else:  # below the triple-point pressure
+                notes.append(
+                    f'{where} state may be solid: '
+                    f'{p_label}={p!r}, {T_label}={T!r}; '
+                    f'below p_triple={c.p_triple!r} and at or below '
+                    f'T_triple={c.T_triple!r}'
+                )
+
     note: str = '; '.join(notes)
     return (status, margin, note)
 
@@ -176,7 +220,7 @@ def crosscheck_max_flux(
     Not implemented yet; raises NotImplementedError. The solvers do not
     call it.
 
-    Intended for CheckLevel.FULL. Maximizes the mass flux rho u, with
+    Intended for Checks.CROSSCHECK. Maximizes the mass flux rho u, with
     u = sqrt(2 (h0 - h) / M), over temperature along the stagnation
     isentrope, without using the sonic-state residuals. Agreement confirms
     both the solve and the sound-speed formula.

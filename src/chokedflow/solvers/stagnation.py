@@ -24,7 +24,7 @@ from chokedflow.solvers.sonic import (
     sonic_response,
 )
 from chokedflow.states import state_from_pT
-from chokedflow.status import CheckLevel, Status
+from chokedflow.status import Status
 from chokedflow.validation import check_state
 
 
@@ -182,19 +182,17 @@ def run(
         return res
 
     c: FluidConstants = backend.constants()
-    basic: bool = opts.checks >= CheckLevel.BASIC
     status: Status
-    if basic:
-        margin: float  # K
-        note: str
-        status, margin, note = check_state(
-            backend, p0, T0, z, 'stagnation', 'p0', 'T0'
-        )
-        res.sat_margin_K = margin
-        if status != Status.OK:
-            res.status = status
-            res.message = note
-            return res
+    margin: float  # K
+    note: str
+    status, margin, note = check_state(
+        backend, p0, T0, z, opts.checks, 'stagnation', 'p0', 'T0'
+    )
+    res.sat_margin_K = margin
+    if status != Status.OK:
+        res.status = status
+        res.message = note
+        return res
 
     # Calculate stagnation state (rho0, sigma0, h0)
     rho0: float
@@ -246,14 +244,13 @@ def run(
     res.mdot = mass_flow(res.G_star, meter)  # kg/s, actual mass flow rate
     res.status = Status.OK
 
-    if basic:
-        status, margin, note = check_state(
-            backend, p_star, T_star, z, 'throat', 'p*', 'T*'
-        )
-        res.sat_margin_K = margin
-        if status != Status.OK:
-            res.status = status
-            res.message = note
+    status, margin, note = check_state(
+        backend, p_star, T_star, z, opts.checks, 'throat', 'p*', 'T*'
+    )
+    res.sat_margin_K = margin
+    if status != Status.OK:
+        res.status = status
+        res.message = note
 
     if opts.sensitivities:
         J: tuple[float, float, float, float] = jacobian(d, T_star, T0)

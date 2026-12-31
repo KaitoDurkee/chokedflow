@@ -7,7 +7,7 @@ its arguments alone.
 
 from dataclasses import dataclass
 
-from chokedflow.status import CheckLevel
+from chokedflow.status import Checks
 
 
 @dataclass(frozen=True, slots=True)
@@ -34,5 +34,5 @@ class SolverOptions:
     tol_F: float = 1e-12  # residual infinity-norm tolerance
     max_iter: int = 50
     max_step: float = 0.5  # cap on |delta ln T|, |delta ln rho| per step
-    checks: CheckLevel = CheckLevel.BASIC
+    checks: Checks = Checks.BASIC
     sensitivities: bool = False

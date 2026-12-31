@@ -56,7 +56,7 @@ every commit.
 - **Facade** (`api.py`, `fluid.py`, I/O): Pythonic conveniences; may raise
   for configuration errors.
 - Crash guards belong at function entry; physical validity checks belong in
-  `validation.py`, behind the requested check level.
+  `validation.py`, each behind its own `Checks` flag.
 - Molar SI units throughout; units appear in docstrings and comments.
 - Strings use single quotes; docstrings use triple double quotes in Google
   style. Docstrings state the formulas they implement and do not rely on
