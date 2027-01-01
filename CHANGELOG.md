@@ -6,12 +6,14 @@ uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.2.0] - 2027-01-01
+
 ### Added
 
-- Saturation-margin check at the measured upstream state (state 1) and the
-  throat (`Checks.SATURATION`, on by default), reported in
-  `Result.sat_margin_K`; states at or inside the saturation dome, or possibly
-  solid below the triple-point pressure, are flagged `TWO_PHASE`
+- Saturation-margin check at the measured upstream state and the throat
+  (`Checks.SATURATION`, on by default), reported in `Result.sat_margin_K`;
+  states at or inside the saturation dome, or possibly solid below the
+  triple-point pressure, are flagged `TWO_PHASE`
 - `Backend.saturation_temperature`, and `T_triple` and `p_triple` in
   `FluidConstants`
 - `solvers.sonic.sonic_response`: the implicit-function step shared by the
@@ -141,5 +143,6 @@ uses [Semantic Versioning](https://semver.org/).
 - Sensitivities d ln C*/d ln p0 and d ln C*/d ln T0 (opt-in via
   `SolverOptions.sensitivities`), from the implicit function theorem
 
-[Unreleased]: https://github.com/KaitoDurkee/chokedflow/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/KaitoDurkee/chokedflow/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/KaitoDurkee/chokedflow/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/KaitoDurkee/chokedflow/releases/tag/v0.1.0
