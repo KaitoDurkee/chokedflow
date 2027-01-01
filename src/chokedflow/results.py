@@ -43,10 +43,15 @@ class Result:
         rho0_molar: Stagnation molar density, mol/m^3.
         p1: Static pressure at station 1, Pa; NaN for stagnation inputs.
         T1: Static temperature at station 1, K; NaN for stagnation inputs.
-        rho1: Static mass density at station 1, kg/m^3.
-        rho1_molar: Static molar density at station 1, mol/m^3.
+        rho1: Static mass density at station 1, kg/m^3; NaN for
+            stagnation inputs.
+        rho1_molar: Static molar density at station 1, mol/m^3; NaN for
+            stagnation inputs.
+        a1: Sound speed at station 1, m/s; NaN for stagnation inputs.
         u1: Approach velocity at station 1, m/s, from continuity with the
-            actual mass flow.
+            actual mass flow; NaN for stagnation inputs.
+        Ma1: Approach Mach number at station 1, from u1 and a1; NaN for
+            stagnation inputs.
         p_star: Throat (sonic) static pressure, Pa.
         T_star: Throat (sonic) static temperature, K.
         rho_star: Throat (sonic) static mass density, kg/m^3.
@@ -107,7 +112,9 @@ class Result:
     T1: float = NAN  # K
     rho1: float = NAN  # kg/m^3
     rho1_molar: float = NAN  # mol/m^3
+    a1: float = NAN  # m/s
     u1: float = NAN  # m/s, approach velocity
+    Ma1: float = NAN  # approach Mach number
     # throat (sonic) state
     p_star: float = NAN  # Pa
     T_star: float = NAN  # K

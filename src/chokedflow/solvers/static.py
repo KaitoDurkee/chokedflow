@@ -143,8 +143,9 @@ def run(
        k g* / 2, from continuity with the actual mass flow.
     6. Stagnation state: (T0, rho0_molar) from h0/R = h1/R + k g* / 2 and
        s0 = s1, starting from station 1, then p0 = rho0_molar R T0 Z0.
-    7. Results: u1 = q rho* a* / rho1, the throat properties, C* on the
-       derived (p0, T0), and mdot = Cd A* G* if a meter is given.
+    7. Results: a1 = sqrt(W1 R T1 / M), u1 = q rho* a* / rho1, Ma1 = u1 / a1,
+       the throat properties, C* on the derived (p0, T0), and
+       mdot = Cd A* G* if a meter is given.
     8. Checks after solving, as enabled in opts.checks: the throat's EOS
        range, compressed liquid, and saturation, then the stagnation
        state's EOS range and compressed liquid.
@@ -306,6 +307,11 @@ def run(
     p_star: float = rho_star_molar * c.R * T_star * d.Z  # Pa
     a_star: float = math.sqrt(d.W * c.R * T_star / c.M)  # m/s
 
+    # Calculate additional station 1 parameters
+    a1: float = math.sqrt(d1.W * c.R * T1 / c.M)  # m/s, station 1 sound speed
+    u1: float = q * rho_star * a_star / rho1  # m/s, approach velocity
+    Ma1: float = u1 / a1  # dimensionless, approach Mach number
+
     # Calculate stagnation state (T0, rho0, p0); sigma1 == sigma0 (isentrope)
     h0_R: float = h1_R + 0.5 * k * d.g
     T0: float
@@ -332,7 +338,9 @@ def run(
     res.rho0_molar = rho0_molar  # mol/m^3, stagnation molar density
     res.rho1 = rho1  # kg/m^3, station 1 static mass density
     res.rho1_molar = rho1_molar  # mol/m^3, station 1 static molar density
-    res.u1 = q * rho_star * a_star / rho1  # m/s, approach velocity
+    res.a1 = a1  # m/s, station 1 sound speed
+    res.u1 = u1  # m/s, approach velocity
+    res.Ma1 = Ma1  # dimensionless, approach Mach number
     res.p_star = p_star  # Pa, throat static pressure
     res.T_star = T_star  # K, throat static temperature
     res.rho_star = rho_star  # kg/m^3, throat static mass density
