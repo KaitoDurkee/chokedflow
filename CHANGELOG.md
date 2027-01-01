@@ -89,8 +89,8 @@ uses [Semantic Versioning](https://semver.org/).
   `stagnation_initial_guess(T0, rho0, d0)`; it now uses a polytropic estimate
   with the real gas's isentropic exponents kappa = W / Z and theta = B / C
   at the stagnation state, instead of the ideal-gas exponent W
-  (`static_initial_guess` uses the same estimate at station 1).
-  Exact for an ideal gas as before; far fewer Newton steps for dense and
+  (`static_initial_guess` uses the same estimate at station 1). Exact for
+  an ideal gas as before; far fewer Newton steps for dense and
   near-critical real gases
 - The output schema version is now 2: mass densities with molar columns
   added (below), `p_star` before `T_star` (the p -> T -> rho order), and
