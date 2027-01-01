@@ -10,10 +10,10 @@ uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
-- Saturation-margin check at the measured upstream state (state 1) and the
-  throat (`Checks.SATURATION`, on by default), reported in
-  `Result.sat_margin_K`; states at or inside the saturation dome, or possibly
-  solid below the triple-point pressure, are flagged `TWO_PHASE`
+- Saturation-margin check at the measured upstream state and the throat
+  (`Checks.SATURATION`, on by default), reported in `Result.sat_margin_K`;
+  states at or inside the saturation dome, or possibly solid below the
+  triple-point pressure, are flagged `TWO_PHASE`
 - `Backend.saturation_temperature`, and `T_triple` and `p_triple` in
   `FluidConstants`
 - `solvers.sonic.sonic_response`: the implicit-function step shared by the
