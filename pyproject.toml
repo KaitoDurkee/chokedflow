@@ -63,6 +63,7 @@ python_version = '3.13'
 files = ['src/chokedflow']
 warn_unused_ignores = true
 warn_redundant_casts = true
+strict = true
 
 [[tool.mypy.overrides]]
 module = ['CoolProp', 'CoolProp.*']

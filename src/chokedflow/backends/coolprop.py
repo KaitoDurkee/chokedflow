@@ -20,10 +20,10 @@ reducing scale factors cancel, so
 CoolProp's method names list delta before tau: d3alphar_dDelta_dTau2 is
 x = 2, y = 1, i.e. Lambda^r_21 (r21), not r12.
 
-CoolProp reports failures as ValueError. eval_groups and
-saturation_pressure catch only that type and return BACKEND_ERROR, so a
-programming error (such as a misspelled method) still raises where it
-occurs instead of being reported as a property failure.
+CoolProp reports failures as ValueError. eval_groups,
+saturation_pressure, and saturation_temperature catch only that type and
+return BACKEND_ERROR, so a programming error (such as a misspelled method)
+still raises where it occurs instead of being reported as a property failure.
 """
 
 import math
@@ -257,7 +257,8 @@ class CoolPropBackend:
             # Bisection search on T in [T_triple, T_c]
             def residual(T: float) -> float:
                 self._state.update(CP.QT_INPUTS, 1.0, T)
-                return self._state.p() - p
+                p_sat: float = self._state.p()  # Pa
+                return p_sat - p
 
             try:
                 status: Status

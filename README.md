@@ -25,8 +25,8 @@ elevated pressure or low temperature.
   temperature in a pipe of finite diameter, with the approach velocity from
   continuity with the actual mass flow
 - Real-gas thermodynamics through reduced Helmholtz-energy derivatives,
-  following the conventions of NIST and the teqp library (molar basis,
-  natural variables T and rho)
+  following the conventions of NIST and the teqp library (natural
+  variables T and rho, molar basis internally)
 - CoolProp backend for air, argon, carbon dioxide, helium, hydrogen, methane,
   nitrogen, nitrous oxide, oxygen, and water; fluids can be named by ID
   (`'carbon_dioxide'`), CoolProp or REFPROP name, or chemical formula
@@ -37,12 +37,12 @@ elevated pressure or low temperature.
   to ln p0 and ln T0, and d ln mdot with respect to the logarithms of the
   measured pressure and temperature, Cd, and the throat and pipe diameters
 - Equation-of-state range, compressed-liquid, and saturation-margin checks
-  at every state the solve passes through (the measured upstream state,
-  the throat, and, for static inputs, the derived stagnation state), on by
-  default and selectable one by one: states outside the EOS limits,
-  liquid-like, at or inside the saturation dome, or possibly solid are
-  flagged with explicit status codes instead of exceptions in the
-  numerical kernel
+  at the measured upstream state and the throat, and the first two at the
+  derived stagnation state for static inputs; on by default and
+  selectable one by one. States outside the EOS limits, liquid-like, at or
+  inside the saturation dome, or possibly solid below the triple-point
+  pressure are flagged with explicit status codes instead of exceptions
+  in the numerical kernel
 - Ideal-gas backend for closed-form checks and teaching
 
 Planned: REFPROP backend, recovery-temperature inputs, discharge-coefficient

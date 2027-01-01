@@ -80,8 +80,10 @@ def solve_2x2(
     return (Status.OK, x1, x2)
 
 
-def solve_4x4(J: tuple, b: tuple) -> tuple[Status, tuple]:
-    """Gaussian elimination with partial pivoting."""
+def solve_4x4(
+    J: tuple[float, ...], b: tuple[float, ...]
+) -> tuple[Status, tuple[float, ...]]:
+    """Not implemented yet: reserved for recovery-temperature inputs."""
     raise NotImplementedError
 
 

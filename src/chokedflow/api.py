@@ -11,7 +11,7 @@ _DEFAULT_OPTIONS = SolverOptions()
 
 def solve(
     fluid: Fluid,
-    inp: StagnationInput,
+    inp: StagnationInput | StaticInput,
     options: SolverOptions | None = None,
     guess: tuple[float, float] | None = None,
     *,
