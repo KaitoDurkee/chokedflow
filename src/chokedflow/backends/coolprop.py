@@ -257,7 +257,8 @@ class CoolPropBackend:
             # Bisection search on T in [T_triple, T_c]
             def residual(T: float) -> float:
                 self._state.update(CP.QT_INPUTS, 1.0, T)
-                return self._state.p() - p
+                p_sat: float = self._state.p()  # Pa
+                return p_sat - p
 
             try:
                 status: Status
