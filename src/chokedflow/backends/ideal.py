@@ -60,7 +60,13 @@ class IdealGasBackend:
     version = '1'
 
     def __init__(
-        self, fluid_id: str, *, M: float, gamma: float, R: float = R_UNIVERSAL
+        self,
+        fluid_id: str,
+        *,
+        M: float,
+        gamma: float,
+        R: float = R_UNIVERSAL,
+        mu: float | None = None,
     ) -> None:
         """Create the backend and precompute the constant ideal-gas groups.
 
@@ -71,6 +77,8 @@ class IdealGasBackend:
             gamma: Ratio of specific heats, c_p / c_v. Keyword-only.
             R: Universal gas constant, J/(mol-K). Defaults to the exact
                 CODATA 2018 value. Keyword-only.
+            mu: Dynamic viscosity, Pa s, taken as constant; None if unknown.
+                Keyword-only.
 
         Raises:
             ValueError: If gamma is not finite and > 1, or if M or R is
@@ -83,16 +91,19 @@ class IdealGasBackend:
             raise ValueError(f'M must be finite and > 0, got {M!r}')
         if not (math.isfinite(R) and R > 0.0):
             raise ValueError(f'R must be finite and > 0, got {R!r}')
+        if mu is not None and not (0.0 < mu < math.inf):
+            raise ValueError(f'mu must be finite and > 0, got {mu!r}')
 
         self.fluid_id = fluid_id
-        self.M = M  # kg/mol
-        self.R = R  # J/(mol-K); NOT specific gas constant
-        self.gamma = gamma  # -, equal to c_p / c_v
+        self.M = M  # kg/mol, molar mass
+        self.R = R  # J/(mol-K); universal (NOT specific) gas constant
+        self.mu = mu  # Pa s, dynamic viscosity
+        self.gamma = gamma  # dimensionless, equal to c_p / c_v
 
         n: float = 1.0 / (gamma - 1.0)
-        self._i10 = n  # -, Lambda^0_10 = c_v/R
-        self._i20 = -n  # -, Lambda^0_20 = -c_v/R
-        self._i30 = 2.0 * n  # -, Lambda^0_30 = 2 * c_v/R
+        self._i10 = n  # dimensionless, Lambda^0_10 = c_v/R
+        self._i20 = -n  # dimensionless, Lambda^0_20 = -c_v/R
+        self._i30 = 2.0 * n  # dimensionless, Lambda^0_30 = 2 * c_v/R
 
     def constants(self) -> FluidConstants:
         """Return the fixed fluid constants.
@@ -162,13 +173,17 @@ class IdealGasBackend:
         An ideal gas never condenses, so no saturation state exists.
 
         Args:
-            T: Temperature, K.
-            z: Mole fractions. Ignored.
+            T: Temperature, K. Must be finite and > 0.
+            z: Mole fractions. Ignored (this backend represents a single
+                fixed composition).
 
         Returns:
-            Always (Status.NO_SATURATION, nan).
+            A tuple (status, nan). Status is INVALID_INPUT if T is not
+            finite and positive, and NO_SATURATION otherwise.
 
         """
+        if not (0.0 < T < math.inf):
+            return (Status.INVALID_INPUT, NAN)
         return (Status.NO_SATURATION, NAN)
 
     def saturation_temperature(
@@ -179,11 +194,43 @@ class IdealGasBackend:
         An ideal gas never condenses, so no saturation state exists.
 
         Args:
-            p: Pressure, Pa.
-            z: Mole fractions. Ignored.
+            p: Pressure, Pa. Must be finite and > 0.
+            z: Mole fractions. Ignored (this backend represents a single
+                fixed composition).
 
         Returns:
-            Always (Status.NO_SATURATION, nan).
+            A tuple (status, nan). Status is INVALID_INPUT if p is not
+            finite and positive, and NO_SATURATION otherwise.
 
         """
+        if not (0.0 < p < math.inf):
+            return (Status.INVALID_INPUT, NAN)
         return (Status.NO_SATURATION, NAN)
+
+    def viscosity(
+        self, T: float, rho: float, z: Sequence[float]
+    ) -> tuple[Status, float]:
+        """Return the dynamic viscosity at (T, rho).
+
+        An ideal-gas equation of state carries no transport properties;
+        this backend returns the constant mu given at construction, at
+        every valid state.
+
+        Args:
+            T: Temperature, K. Must be finite and > 0.
+            rho: Molar density, mol/m^3. Must be finite and > 0.
+            z: Mole fractions. Ignored (this backend represents a single
+                fixed composition).
+
+        Returns:
+            A tuple (status, mu) with mu in Pa s. Status is OK on
+            success; INVALID_INPUT if T or rho is not finite and
+            positive; or NO_VISCOSITY if no mu was given at
+            construction. mu is NaN whenever status is not OK.
+
+        """
+        if not (0.0 < T < math.inf and 0.0 < rho < math.inf):
+            return (Status.INVALID_INPUT, NAN)
+        if self.mu is None:
+            return (Status.NO_VISCOSITY, NAN)
+        return (Status.OK, self.mu)

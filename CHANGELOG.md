@@ -6,6 +6,20 @@ uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- `Backend.viscosity`: the dynamic viscosity at (T, rho), from CoolProp,
+  or a constant `mu` given to the ideal-gas backend; `Status.NO_VISCOSITY`
+  where no viscosity model exists (the ideal-gas backend without `mu`, and
+  nitrous oxide in CoolProp)
+
+### Fixed
+
+- The ideal-gas backend's `saturation_pressure` and
+  `saturation_temperature` return `INVALID_INPUT` for a temperature or
+  pressure that is not finite and positive, as the backend protocol
+  requires, instead of `NO_SATURATION`
+
 ## [0.2.0] - 2027-01-01
 
 ### Added

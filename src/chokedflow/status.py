@@ -44,6 +44,9 @@ class Status(IntEnum):
             has.
         NEGATIVE_PRESSURE: A converged state has p <= 0 (Z <= 0): a liquid
             branch under tension, not the gas the flow model describes.
+        NO_VISCOSITY: No viscosity model exists for the fluid.
+            Informational, like NO_SATURATION: transport properties
+            are unavailable, which is not an error in the solve.
 
     """
 
@@ -59,6 +62,7 @@ class Status(IntEnum):
     COMPRESSED_LIQUID = 9  # liquid-like state: T < T_c and p >= p_c
     THERMALLY_UNSTABLE = 10  # c_v = T ds/dT|_rho <= 0 encountered
     NEGATIVE_PRESSURE = 11  # p = rho R T Z <= 0 at a converged state
+    NO_VISCOSITY = 12  # no viscosity model for this fluid
 
 
 class Checks(IntFlag):

@@ -21,9 +21,10 @@ CoolProp's method names list delta before tau: d3alphar_dDelta_dTau2 is
 x = 2, y = 1, i.e. Lambda^r_21 (r21), not r12.
 
 CoolProp reports failures as ValueError. eval_groups,
-saturation_pressure, and saturation_temperature catch only that type and
-return BACKEND_ERROR, so a programming error (such as a misspelled method)
-still raises where it occurs instead of being reported as a property failure.
+saturation_pressure, saturation_temperature, and viscosity catch only that
+type and return BACKEND_ERROR, so a programming error (such as a misspelled
+method) still raises where it occurs instead of being reported as a property
+failure.
 """
 
 import math
@@ -57,6 +58,10 @@ _COOLPROP_NAMES: dict[str, str] = {
     'oxygen': 'Oxygen',
     'water': 'Water',
 }
+
+# Fluids with no viscosity model in CoolProp, which raises ValueError
+# for them; listed so that NO_VISCOSITY is not inferred from a message
+_NO_VISCOSITY_MODEL: frozenset[str] = frozenset({'nitrous_oxide'})
 
 
 class CoolPropBackend:
@@ -194,7 +199,7 @@ class CoolPropBackend:
         """Return the vapor (dew) pressure at T via a Q = 1, T update.
 
         Args:
-            T: Temperature, K.
+            T: Temperature, K. Must be finite and > 0.
             z: Mole fractions. Ignored for a pure fluid.
 
         Returns:
@@ -231,7 +236,7 @@ class CoolPropBackend:
         searched by bisection on T between T_triple and T_c.
 
         Args:
-            p: Pressure, Pa.
+            p: Pressure, Pa. Must be finite and > 0.
             z: Mole fractions. Ignored for a pure fluid.
 
         Returns:
@@ -274,3 +279,33 @@ class CoolPropBackend:
                 return (Status.BACKEND_ERROR, NAN)
 
         return (Status.OK, T_sat)
+
+    def viscosity(
+        self, T: float, rho: float, z: Sequence[float]
+    ) -> tuple[Status, float]:
+        """Return CoolProp's dynamic viscosity at (T, rho), with one update.
+
+        Args:
+            T: Temperature, K. Must be finite and > 0.
+            rho: Molar density, mol/m^3. Must be finite and > 0.
+            z: Mole fractions. Ignored for a pure fluid.
+
+        Returns:
+            A tuple (status, mu) with mu in Pa s. Status is OK on
+            success; INVALID_INPUT if T or rho is not finite and
+            positive; NO_VISCOSITY if CoolProp has no viscosity model for
+            the fluid (nitrous oxide); or BACKEND_ERROR if CoolProp fails,
+            including at a state inside the saturation dome. mu is NaN
+            whenever status is not OK.
+
+        """
+        if not (0.0 < T < math.inf and 0.0 < rho < math.inf):
+            return (Status.INVALID_INPUT, NAN)
+        if self.fluid_id in _NO_VISCOSITY_MODEL:
+            return (Status.NO_VISCOSITY, NAN)
+        try:
+            self._state.update(CP.DmolarT_INPUTS, rho, T)
+            mu: float = self._state.viscosity()  # Pa s, dynamic viscosity
+        except ValueError:
+            return (Status.BACKEND_ERROR, NAN)
+        return (Status.OK, mu)

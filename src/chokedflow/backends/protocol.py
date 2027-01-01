@@ -203,6 +203,27 @@ class Backend(Protocol):
         """
         ...
 
+    def viscosity(
+        self, T: float, rho: float, z: Sequence[float]
+    ) -> tuple[Status, float]:
+        """Return the dynamic viscosity at (T, rho).
+
+        Args:
+            T: Temperature, K.
+            rho: Molar density, mol/m^3.
+            z: Mole fractions; (1.0,) for a pure fluid.
+
+        Returns:
+            A tuple (status, mu) with mu in Pa s. Status is OK on
+            success; INVALID_INPUT if T or rho is not finite and
+            positive; NO_VISCOSITY if the backend has no viscosity model
+            for the fluid; or BACKEND_ERROR if the property library
+            fails (including a state inside the saturation dome). mu is
+            NaN whenever status is not OK.
+
+        """
+        ...
+
 
 # Sentinel records: NaN-filled on failure; zero residual for ideal gases
 NAN: float = math.nan
