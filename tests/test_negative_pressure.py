@@ -49,10 +49,12 @@ OPTS_NONE = dataclasses.replace(OPTS, checks=Checks.NONE)
 TENSION = ThirdVirialBackend(-3.0e-4, 2.0e-8)
 TENSION_STATE = (300.0, 9000.0)
 TENSION_SUPPLY = (3.0e6, 400.0)
-TENSION_GUESS = (439.1, 9273.0)
+# (T* in K, rho* in kg/m^3): molar density times M
+TENSION_GUESS = (439.1, 9273.0 * TENSION.constants().M)
 
 STATE_FIELDS = (
-    'rho0', 'T_star', 'rho_star', 'p_star', 'a_star', 'G_star', 'C_star',
+    'rho0', 'rho0_molar', 'T_star', 'rho_star', 'rho_star_molar',
+    'p_star', 'a_star', 'G_star', 'C_star',
 )  # fmt: skip
 
 
@@ -189,7 +191,9 @@ def test_run_static_negative_pressure_root(opts):
         TENSION, StaticInput(*TENSION_SUPPLY), PURE, opts, TENSION_GUESS
     )
     _assert_negative_pressure(res)
+    assert math.isnan(res.a1)
     assert math.isnan(res.u1)
+    assert math.isnan(res.Ma1)
     assert math.isnan(res.p0)
 
 

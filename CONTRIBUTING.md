@@ -72,6 +72,10 @@ every commit.
   `solve_sonic(backend, h_ref_R, sigma_ref, z, T_s, x0, opts, *, k)`.
 - New status codes and mode values are appended for now; all enums are
   reordered once before 1.0.0, and are never renumbered after it.
+- In the kernel (groups, states, solvers, validation, backends), every
+  density is molar, in mol/m^3, and is written `rho`. At the interface
+  (`Result`, and the `guess` density), an unqualified density is mass, in
+  kg/m^3, and molar values carry the suffix `_molar`.
 
 ## Tests
 

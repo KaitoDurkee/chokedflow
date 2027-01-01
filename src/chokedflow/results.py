@@ -1,18 +1,19 @@
 """Result record. Fixed fields only; NaN for anything not computed.
 
-Densities are molar (mol/m^3), matching the kernel. to_record() defines the
-flat output schema used by CSV/JSON writers. Field names are public API:
-version the schema when they change.
+Densities are mass densities (kg/m^3) by default, each followed by its
+molar counterpart (mol/m^3, suffix _molar), which is the kernel's basis.
+to_record() defines the flat output schema used by CSV/JSON writers. Field
+names and units are public API: version the schema when either changes.
 """
 
 from dataclasses import dataclass, fields
 from enum import Enum
 
+from chokedflow.backends.protocol import NAN
 from chokedflow.inputs import Mode
 from chokedflow.status import Checks, Status
 
-SCHEMA_VERSION = 1
-NAN = float('nan')
+SCHEMA_VERSION = 2
 
 
 @dataclass(slots=True)
@@ -38,16 +39,24 @@ class Result:
             otherwise.
         T0: Stagnation temperature, K; an input for stagnation inputs,
             derived otherwise.
-        rho0: Stagnation molar density, mol/m^3.
+        rho0: Stagnation mass density, kg/m^3.
+        rho0_molar: Stagnation molar density, mol/m^3.
         p1: Static pressure at station 1, Pa; NaN for stagnation inputs.
         T1: Static temperature at station 1, K; NaN for stagnation inputs.
-        rho1: Molar density at station 1, mol/m^3.
+        rho1: Static mass density at station 1, kg/m^3; NaN for
+            stagnation inputs.
+        rho1_molar: Static molar density at station 1, mol/m^3; NaN for
+            stagnation inputs.
+        a1: Sound speed at station 1, m/s; NaN for stagnation inputs.
         u1: Approach velocity at station 1, m/s, from continuity with the
-            actual mass flow.
-        T_star: Throat (sonic) temperature, K.
-        rho_star: Throat molar density, mol/m^3.
-        p_star: Throat pressure, Pa.
-        a_star: Throat sound speed, m/s.
+            actual mass flow; NaN for stagnation inputs.
+        Ma1: Approach Mach number at station 1, from u1 and a1; NaN for
+            stagnation inputs.
+        p_star: Throat (sonic) static pressure, Pa.
+        T_star: Throat (sonic) static temperature, K.
+        rho_star: Throat (sonic) static mass density, kg/m^3.
+        rho_star_molar: Throat (sonic) static molar density, mol/m^3.
+        a_star: Throat (sonic) sound speed, m/s.
         G_star: Ideal throat mass flux, kg/(m^2 s).
         C_star: Critical flow function, dimensionless, defined so that the
             ideal mass flow is A* C* p0 sqrt(M / (R T0)).
@@ -96,16 +105,21 @@ class Result:
     # stagnation state
     p0: float = NAN  # Pa
     T0: float = NAN  # K
-    rho0: float = NAN  # mol/m^3
+    rho0: float = NAN  # kg/m^3
+    rho0_molar: float = NAN  # mol/m^3
     # upstream static state (station 1)
     p1: float = NAN  # Pa
     T1: float = NAN  # K
-    rho1: float = NAN  # mol/m^3
+    rho1: float = NAN  # kg/m^3
+    rho1_molar: float = NAN  # mol/m^3
+    a1: float = NAN  # m/s
     u1: float = NAN  # m/s, approach velocity
+    Ma1: float = NAN  # approach Mach number
     # throat (sonic) state
-    T_star: float = NAN  # K
-    rho_star: float = NAN  # mol/m^3
     p_star: float = NAN  # Pa
+    T_star: float = NAN  # K
+    rho_star: float = NAN  # kg/m^3
+    rho_star_molar: float = NAN  # mol/m^3
     a_star: float = NAN  # m/s
     G_star: float = NAN  # mass flux, kg/(m^2 s)
     C_star: float = NAN  # NIST form: mdot = Cd A* C* p0 sqrt(M/(R T0))

@@ -458,7 +458,9 @@ def test_static_station1_liquid_stops(checks):
     res = _static(SUPPLY_LIQUID, 5.0e6, 300.0, checks)
     assert res.status == Status.COMPRESSED_LIQUID
     assert res.iterations == 0
+    assert math.isnan(res.a1)
     assert math.isnan(res.u1)
+    assert math.isnan(res.Ma1)
     assert math.isnan(res.p0)
     assert math.isnan(res.C_star)
     assert math.isnan(res.mdot)

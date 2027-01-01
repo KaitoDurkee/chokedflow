@@ -108,12 +108,12 @@ def run(
        compressed liquid, saturation, in that order); the first failure
        sets the status, and a state out of range, liquid-like, at or
        inside the saturation dome, or possibly solid stops before solving.
-    3. Stagnation state: rho0 from (p0, T0), then sigma0 = S and
+    3. Stagnation state: rho0_molar from (p0, T0), then sigma0 = S and
        h0/R = T0 H.
-    4. Starting point: the logarithms of guess, or the ideal-gas estimate.
+    4. Starting point: the logarithms of guess, or the polytropic estimate.
     5. Sonic Newton solve with T_s = T0.
-    6. Throat properties: T*, rho*, p* = rho* R T* Z*,
-       a* = sqrt(W* R T* / M), G* = rho* M a*, and C*; and
+    6. Throat properties: T*, rho*, p* = rho*_molar R T* Z*,
+       a* = sqrt(W* R T* / M), G* = rho* a*, and C*; and
        mdot = Cd A* G* if a meter is given.
     7. The same checks of the throat state; a throat that fails one is
        flagged but keeps its values and its sensitivities, and
@@ -133,9 +133,9 @@ def run(
         z: Mole fractions, passed through to the backend.
         opts: Solver options: tolerances, iteration and step limits,
             check flags, and whether to compute sensitivities.
-        guess: Optional starting point (T*, rho*) in K and mol/m^3, such
+        guess: Optional starting point (T*, rho*) in K and kg/m^3, such
             as the throat state of a neighboring solution. If None, the
-            ideal-gas estimate is used.
+            polytropic estimate is used.
         meter: Meter geometry and discharge coefficient, keyword-only.
             It does not affect the throat state or C* for stagnation inputs;
             it sets mdot. If None, mdot is NaN.
@@ -157,8 +157,6 @@ def run(
           Status.NEGATIVE_PRESSURE: a solve converged to an unstable state
           (Q <= 0, or C <= 0) or to one with p <= 0; every state property
           is NaN.
-          solve converged to an unstable state (Q <= 0, or C <= 0); every
-          state property is NaN.
         - The status of the failed stagnation-density or sonic solve.
 
     """
@@ -207,10 +205,10 @@ def run(
         res.message = note
         return res
 
-    # Calculate stagnation state (rho0, sigma0, h0)
-    rho0: float
+    # Calculate stagnation state (rho0_molar, rho0, sigma0, h0)
+    rho0_molar: float  # mol/m^3, stagnation molar density
     d0: Derived
-    status, rho0, d0, _ = state_from_pT(backend, c.R, p0, T0, z, opts)
+    status, rho0_molar, d0, _ = state_from_pT(backend, c.R, p0, T0, z, opts)
     if status != Status.OK:
         res.status = status
         res.message = (
@@ -218,17 +216,19 @@ def run(
             f'p0={p0!r}, T0={T0!r}'
         )
         return res
+    rho0: float = rho0_molar * c.M  # kg/m^3, stagnation mass density
     sigma0: float = d0.S  # dimensionless, s0/R
     h0_R: float = T0 * d0.H  # K, h0/R
 
     # Set up initial guess
-    x0: tuple[float, float]
+    x0: tuple[float, float]  # guess of (ln T*, ln rho_star_molar)
     if guess is not None:
-        x0 = (math.log(guess[0]), math.log(guess[1]))
+        rho_star_guess_molar: float = guess[1] / c.M  # mol/m^3
+        x0 = (math.log(guess[0]), math.log(rho_star_guess_molar))
     else:
-        x0 = stagnation_initial_guess(T0, rho0, d0)
+        x0 = stagnation_initial_guess(T0, rho0_molar, d0)
 
-    # Calculate throat static state (T*, rho*, p*)
+    # Calculate throat static state (T*, rho_star_molar, rho*, p*)
     status, x, d, n, Fn = solve_sonic(backend, h0_R, sigma0, z, T0, x0, opts)
     res.iterations = n
     res.residual_norm = Fn
@@ -241,18 +241,21 @@ def run(
         return res
 
     T_star: float = math.exp(x[0])  # K
-    rho_star: float = math.exp(x[1])  # mol/m^3
-    p_star: float = rho_star * c.R * T_star * d.Z  # Pa
+    rho_star_molar: float = math.exp(x[1])  # mol/m^3
+    rho_star: float = rho_star_molar * c.M  # kg/m^3
+    p_star: float = rho_star_molar * c.R * T_star * d.Z  # Pa
     a_star: float = math.sqrt(d.W * c.R * T_star / c.M)  # m/s
     C_star: float = critical_flow_function(c.R, p0, T0, d.g)  # dimensionless
 
     # Save results
-    res.rho0 = rho0  # mol/m^3, stagnation density
-    res.T_star = T_star  # K, throat static temperature
-    res.rho_star = rho_star  # mol/m^3, throat static molar density
+    res.rho0 = rho0  # kg/m^3, stagnation mass density
+    res.rho0_molar = rho0_molar  # mol/m^3, stagnation molar density
     res.p_star = p_star  # Pa, throat static pressure
+    res.T_star = T_star  # K, throat static temperature
+    res.rho_star = rho_star  # kg/m^3, throat static mass density
+    res.rho_star_molar = rho_star_molar  # mol/m^3, throat static molar density
     res.a_star = a_star  # m/s, throat frozen composition sound speed
-    res.G_star = rho_star * c.M * a_star  # kg/(m^2-s), throat mass flux
+    res.G_star = rho_star * a_star  # kg/(m^2-s), throat mass flux
     res.C_star = C_star  # dimensionless, critical flow function
     res.mdot = mass_flow(res.G_star, meter)  # kg/s, actual mass flow rate
     res.status = Status.OK

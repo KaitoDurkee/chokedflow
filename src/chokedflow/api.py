@@ -29,7 +29,7 @@ def solve(
         inp: Upstream conditions: StagnationInput or StaticInput.
             RecoveryInput is not supported yet.
         options: Solver options; the defaults if None.
-        guess: Optional starting point (T*, rho*) in K and mol/m^3, such as
+        guess: Optional starting point (T*, rho*) in K and kg/m^3, such as
             the throat state of a neighboring solution.
         meter: Meter geometry and discharge coefficient, passed to the mode
             solver; keyword-only. Needed for mdot; for static inputs it

@@ -91,9 +91,9 @@ def state_from_pT(
         return (Status.INVALID_INPUT, NAN, NAN_DERIVED, 0)
     # Use an initial guess of rho as if the fluid is an ideal gas
     v: float = math.log(p / (R * T))  # rho = exp(v)
-    rho: float
+    rho: float  # mol/m^3
     for ii in range(opts.max_iter + 1):
-        rho = math.exp(v)
+        rho = math.exp(v)  # mol/m^3
         status, Lr, L0 = backend.eval_groups(T, rho, z)
         if status != Status.OK:
             return (status, NAN, NAN_DERIVED, ii)
@@ -190,8 +190,8 @@ def state_from_hs(
     T_s: float = math.exp(x0[0])  # K, energy residual's scaling temperature
     x: tuple[float, float] = (x0[0], x0[1])
     for ii in range(opts.max_iter + 1):
-        T: float = math.exp(x[0])
-        rho: float = math.exp(x[1])
+        T: float = math.exp(x[0])  # K
+        rho: float = math.exp(x[1])  # mol/m^3
         status, Lr, L0 = backend.eval_groups(T, rho, z)
         if status != Status.OK:
             return (status, NAN, NAN, NAN_DERIVED, ii)

@@ -325,8 +325,8 @@ def solve_sonic(
     """
     x: tuple[float, float] = (x0[0], x0[1])
     for ii in range(opts.max_iter + 1):
-        T: float = math.exp(x[0])
-        rho: float = math.exp(x[1])
+        T: float = math.exp(x[0])  # K
+        rho: float = math.exp(x[1])  # mol/m^3
         status, Lr, L0 = backend.eval_groups(T, rho, z)
         if status != Status.OK:
             return (status, (NAN, NAN), NAN_DERIVED, ii, NAN)
@@ -470,7 +470,7 @@ def sonic_response(
     """
     status: Status
     du: float  # d ln T*
-    dv: float  # d ln rho*
+    dv: float  # d ln rho*, equal in both mass and molar bases (constant M)
     status, du, dv = solve_2x2(
         *J, (dh_R + 0.5 * k * d_star.g * dlnk) / T_s, dsigma
     )

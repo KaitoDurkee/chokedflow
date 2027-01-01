@@ -4,9 +4,9 @@ The static pressure and temperature are measured at a tap in the upstream
 pipe (station 1). The approach velocity follows from continuity with the
 actual mass flow, so the solve applies the shared sonic kernel
 (solvers.sonic) with station 1 as the reference state, the approach kinetic
-energy k g* / 2 with k = (Cd beta^2 / rho1)^2, and T_s = T1. The stagnation
-state (p0, T0) is then derived from h0 = h1 + u1^2 / 2 and s0 = s1, so that
-C* is defined on it, as in every mode.
+energy k g* / 2 with k = (Cd beta^2 / rho1_molar)^2, and T_s = T1. The
+stagnation state (p0, T0) is then derived from h0 = h1 + u1^2 / 2 and
+s0 = s1, so that C* is defined on it, as in every mode.
 """
 
 import math
@@ -47,7 +47,7 @@ def sensitivities(
     Uses the implicit function theorem at the converged sonic state, so no
     equation-of-state calls are needed beyond those already made. Station 1
     is fixed by (p1, T1), and the meter enters only through
-    q = Cd beta^2, via k = (q / rho1)^2. For the directions d ln p1 and
+    q = Cd beta^2, via k = (q / rho1_molar)^2. For the directions d ln p1 and
     d ln T1, station 1 moves as given by reference_response, and k changes
     with it through d ln k = -2 d ln rho1. For the q direction, station 1
     is fixed and d ln k = 2 d ln q. In each direction, sonic_response gives
@@ -71,8 +71,8 @@ def sensitivities(
             temperature T_s used in the solve.
         J: Jacobian (J11, J12, J21, J22) at the converged sonic state,
             evaluated with T_s = T1 and the same k as the solve.
-        k: Approach kinetic-energy coefficient (q / rho1)^2 used in the
-            solve, m^6/mol^2.
+        k: Approach kinetic-energy coefficient (q / rho1_molar)^2 used in
+            the solve, m^6/mol^2.
 
     Returns:
         A tuple (dlnmdot_dlnp1, dlnmdot_dlnT1, dlnGstar_dlnq). All three
@@ -135,24 +135,25 @@ def run(
     2. Checks of station 1 enabled in opts.checks (EOS range, compressed
        liquid, saturation, in that order); the first failure sets the
        status and stops before solving.
-    3. Station 1 state: rho1 from (p1, T1), then sigma1 = S, h1/R = T1 H,
-       and k = (q / rho1)^2.
-    4. Starting point: the logarithms of guess, or the ideal-gas
+    3. Station 1 state: rho1_molar from (p1, T1), then sigma1 = S,
+       h1/R = T1 H, and k = (q / rho1_molar)^2.
+    4. Starting point: the logarithms of guess, or the polytropic
        area-Mach estimate.
     5. Sonic Newton solve with T_s = T1 and the approach kinetic energy
        k g* / 2, from continuity with the actual mass flow.
-    6. Stagnation state: (T0, rho0) from h0/R = h1/R + k g* / 2 and
-       s0 = s1, starting from station 1, then p0 = rho0 R T0 Z0.
-    7. Results: u1 = q rho* a* / rho1, the throat properties, C* on the
-       derived (p0, T0), and mdot = Cd A* G* if a meter is given.
+    6. Stagnation state: (T0, rho0_molar) from h0/R = h1/R + k g* / 2 and
+       s0 = s1, starting from station 1, then p0 = rho0_molar R T0 Z0.
+    7. Results: a1 = sqrt(W1 R T1 / M), u1 = q rho* a* / rho1, Ma1 = u1 / a1,
+       the throat properties, C* on the derived (p0, T0), and
+       mdot = Cd A* G* if a meter is given.
     8. Checks after solving, as enabled in opts.checks: the throat's EOS
        range, compressed liquid, and saturation, then the stagnation
        state's EOS range and compressed liquid.
     9. Sensitivities of ln mdot to ln p1, ln T1, ln Cd, ln d, and ln D,
-      if opts.sensitivities is set, from the implicit function theorem
-      at the converged state; computed without a meter too, since none
-      depends on the value of d. The C* and stagnation-input mdot
-      sensitivities stay NaN.
+       if opts.sensitivities is set, from the implicit function theorem
+       at the converged state; computed without a meter too, since none
+       depends on the value of d. The C* and stagnation-input mdot
+       sensitivities stay NaN.
 
     Physical failures never raise. Inputs, meter, mode, check flags, and
     provenance are recorded on every result. Any solve failure leaves
@@ -166,9 +167,9 @@ def run(
         z: Mole fractions, passed through to the backend.
         opts: Solver options: tolerances, iteration and step limits,
             check flags, and whether to compute sensitivities.
-        guess: Optional starting point (T*, rho*) in K and mol/m^3, such
+        guess: Optional starting point (T*, rho*) in K and kg/m^3, such
             as the throat state of a neighboring solution. If None, the
-            ideal-gas area-Mach estimate is used.
+            polytropic area-Mach estimate is used.
         meter: Meter geometry and discharge coefficient, keyword-only. If
             None, beta = 0 and Cd = 1, the result equals the stagnation
             solve at (p1, T1), and mdot is NaN.
@@ -194,8 +195,8 @@ def run(
           solve.
 
     """
-    p1: float = inp.p1
-    T1: float = inp.T1
+    p1: float = inp.p1  # Pa, station 1 static pressure
+    T1: float = inp.T1  # K, station 1 static temperature
 
     res: Result = Result(
         mode=inp.mode,
@@ -262,10 +263,10 @@ def run(
         res.message = note
         return res
 
-    # Calculate static state (T1, rho1, sigma1, h1)
-    rho1: float
+    # Calculate static state (T1, rho1_molar, rho1, sigma1, h1)
+    rho1_molar: float  # mol/m^3, station 1 molar density
     d1: Derived
-    status, rho1, d1, _ = state_from_pT(backend, c.R, p1, T1, z, opts)
+    status, rho1_molar, d1, _ = state_from_pT(backend, c.R, p1, T1, z, opts)
     if status != Status.OK:
         res.status = status
         res.message = (
@@ -273,16 +274,18 @@ def run(
             f'p1={p1!r}, T1={T1!r}'
         )
         return res
+    rho1: float = rho1_molar * c.M  # kg/m^3, station 1 mass density
     sigma1: float = d1.S  # dimensionless, s1/R
     h1_R: float = T1 * d1.H  # K, h1/R
-    k: float = (q * q) / (rho1 * rho1)  # k = (q/rho1)^2
+    k: float = (q * q) / (rho1_molar * rho1_molar)  # k = (q/rho1_molar)^2
 
     # Set up initial guess
     x0: tuple[float, float]
     if guess is not None:
-        x0 = (math.log(guess[0]), math.log(guess[1]))
+        rho_star_guess_molar: float = guess[1] / c.M  # mol/m^3
+        x0 = (math.log(guess[0]), math.log(rho_star_guess_molar))
     else:
-        x0 = static_initial_guess(T1, rho1, d1, q)
+        x0 = static_initial_guess(T1, rho1_molar, d1, q)
 
     # Calculate throat static state (T*, rho*, p*)
     status, x, d, n, Fn = solve_sonic(
@@ -299,17 +302,23 @@ def run(
         return res
 
     T_star: float = math.exp(x[0])  # K
-    rho_star: float = math.exp(x[1])  # mol/m^3
-    p_star: float = rho_star * c.R * T_star * d.Z  # Pa
+    rho_star_molar: float = math.exp(x[1])  # mol/m^3
+    rho_star: float = rho_star_molar * c.M  # kg/m^3
+    p_star: float = rho_star_molar * c.R * T_star * d.Z  # Pa
     a_star: float = math.sqrt(d.W * c.R * T_star / c.M)  # m/s
+
+    # Calculate additional station 1 parameters
+    a1: float = math.sqrt(d1.W * c.R * T1 / c.M)  # m/s, station 1 sound speed
+    u1: float = q * rho_star * a_star / rho1  # m/s, approach velocity
+    Ma1: float = u1 / a1  # dimensionless, approach Mach number
 
     # Calculate stagnation state (T0, rho0, p0); sigma1 == sigma0 (isentrope)
     h0_R: float = h1_R + 0.5 * k * d.g
     T0: float
-    rho0: float
+    rho0_molar: float
     d0: Derived
-    status, T0, rho0, d0, _ = state_from_hs(
-        backend, h0_R, sigma1, z, (math.log(T1), math.log(rho1)), opts
+    status, T0, rho0_molar, d0, _ = state_from_hs(
+        backend, h0_R, sigma1, z, (math.log(T1), math.log(rho1_molar)), opts
     )
     if status != Status.OK:
         res.status = status
@@ -318,20 +327,26 @@ def run(
             f'h0_R={h0_R!r}, sigma0={sigma1!r}'
         )
         return res
-    p0: float = rho0 * c.R * T0 * d0.Z  # Pa
+    rho0: float = rho0_molar * c.M  # kg/m^3
+    p0: float = rho0_molar * c.R * T0 * d0.Z  # Pa
     C_star: float = critical_flow_function(c.R, p0, T0, d.g)  # dimensionless
 
     # Save results
     res.p0 = p0  # Pa, stagnation pressure
     res.T0 = T0  # K, stagnation temperature
-    res.rho0 = rho0  # mol/m^3, stagnation molar density
-    res.rho1 = rho1  # mol/m^3, upstream static molar density
-    res.u1 = q * rho_star * a_star / rho1  # m/s, approach velocity
-    res.T_star = T_star  # K, throat static temperature
-    res.rho_star = rho_star  # mol/m^3, throat static molar density
+    res.rho0 = rho0  # kg/m^3, stagnation mass density
+    res.rho0_molar = rho0_molar  # mol/m^3, stagnation molar density
+    res.rho1 = rho1  # kg/m^3, station 1 static mass density
+    res.rho1_molar = rho1_molar  # mol/m^3, station 1 static molar density
+    res.a1 = a1  # m/s, station 1 sound speed
+    res.u1 = u1  # m/s, approach velocity
+    res.Ma1 = Ma1  # dimensionless, approach Mach number
     res.p_star = p_star  # Pa, throat static pressure
+    res.T_star = T_star  # K, throat static temperature
+    res.rho_star = rho_star  # kg/m^3, throat static mass density
+    res.rho_star_molar = rho_star_molar  # mol/m^3, throat static molar density
     res.a_star = a_star  # m/s, throat frozen composition sound speed
-    res.G_star = rho_star * c.M * a_star  # kg/(m^2-s), throat mass flux
+    res.G_star = rho_star * a_star  # kg/(m^2-s), throat mass flux
     res.C_star = C_star  # dimensionless, critical flow function
     res.mdot = mass_flow(res.G_star, meter)  # kg/s, actual mass flow rate
     res.status = Status.OK
