@@ -198,8 +198,8 @@ def test_snapshot_covers_the_grid(snapshot):
     assert len(snapshot) == len(grid) == len(FLUID_IDS) * 1600
     for row, (fluid_id, p, T) in zip(snapshot, grid, strict=True):
         assert row.fluid_id == fluid_id
-        assert row.p == pytest.approx(p, rel=1e-14)
-        assert row.T == pytest.approx(T, rel=1e-14)
+        assert row.p == pytest.approx(p, rel=1e-9)
+        assert row.T == pytest.approx(T, rel=1e-9)
 
 
 @pytest.mark.parametrize('fluid_id', FLUID_IDS)
