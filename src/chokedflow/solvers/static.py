@@ -142,7 +142,7 @@ def run(
     5. Sonic Newton solve with T_s = T1 and the approach kinetic energy
        k g* / 2, from continuity with the actual mass flow.
     6. Stagnation state: (T0, rho0_molar) from h0/R = h1/R + k g* / 2 and
-       s0 = s1, starting from station 1, then p0 = rho0 R T0 Z0.
+       s0 = s1, starting from station 1, then p0 = rho0_molar R T0 Z0.
     7. Results: u1 = q rho* a* / rho1, the throat properties, C* on the
        derived (p0, T0), and mdot = Cd A* G* if a meter is given.
     8. Checks after solving, as enabled in opts.checks: the throat's EOS
@@ -333,10 +333,10 @@ def run(
     res.rho1 = rho1  # kg/m^3, station 1 static mass density
     res.rho1_molar = rho1_molar  # mol/m^3, station 1 static molar density
     res.u1 = q * rho_star * a_star / rho1  # m/s, approach velocity
+    res.p_star = p_star  # Pa, throat static pressure
     res.T_star = T_star  # K, throat static temperature
     res.rho_star = rho_star  # kg/m^3, throat static mass density
     res.rho_star_molar = rho_star_molar  # mol/m^3, throat static molar density
-    res.p_star = p_star  # Pa, throat static pressure
     res.a_star = a_star  # m/s, throat frozen composition sound speed
     res.G_star = rho_star * a_star  # kg/(m^2-s), throat mass flux
     res.C_star = C_star  # dimensionless, critical flow function

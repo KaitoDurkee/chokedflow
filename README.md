@@ -128,8 +128,9 @@ underestimate the mass flow by 0.08%.
 
 ## Conventions
 
-- SI units, molar basis: density in mol/m^3, and each equation of state's own
-  gas constant R
+- SI units. `Result` densities are mass densities in kg/m^3, each followed by
+  a `_molar` field in mol/m^3; the kernel works in molar units, with each
+  equation of state's own gas constant R
 - C\* is defined so that `mdot = Cd * A_star * C_star * p0 * sqrt(M / (R * T0))`,
   the form used in NIST critical-flow-venturi work
 - Kernel functions return a `Status` first and never raise in normal

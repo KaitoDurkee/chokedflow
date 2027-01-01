@@ -43,15 +43,15 @@ class Result:
         rho0_molar: Stagnation molar density, mol/m^3.
         p1: Static pressure at station 1, Pa; NaN for stagnation inputs.
         T1: Static temperature at station 1, K; NaN for stagnation inputs.
-        rho1: Mass density at station 1, kg/m^3.
-        rho1_molar: Molar density at station 1, mol/m^3.
+        rho1: Static mass density at station 1, kg/m^3.
+        rho1_molar: Static molar density at station 1, mol/m^3.
         u1: Approach velocity at station 1, m/s, from continuity with the
             actual mass flow.
-        T_star: Throat (sonic) temperature, K.
-        rho_star: Throat mass density, kg/m^3.
-        rho_star_molar: Throat molar density, mol/m^3.
-        p_star: Throat pressure, Pa.
-        a_star: Throat sound speed, m/s.
+        p_star: Throat (sonic) static pressure, Pa.
+        T_star: Throat (sonic) static temperature, K.
+        rho_star: Throat (sonic) static mass density, kg/m^3.
+        rho_star_molar: Throat (sonic) static molar density, mol/m^3.
+        a_star: Throat (sonic) sound speed, m/s.
         G_star: Ideal throat mass flux, kg/(m^2 s).
         C_star: Critical flow function, dimensionless, defined so that the
             ideal mass flow is A* C* p0 sqrt(M / (R T0)).
@@ -109,10 +109,10 @@ class Result:
     rho1_molar: float = NAN  # mol/m^3
     u1: float = NAN  # m/s, approach velocity
     # throat (sonic) state
+    p_star: float = NAN  # Pa
     T_star: float = NAN  # K
     rho_star: float = NAN  # kg/m^3
     rho_star_molar: float = NAN  # mol/m^3
-    p_star: float = NAN  # Pa
     a_star: float = NAN  # m/s
     G_star: float = NAN  # mass flux, kg/(m^2 s)
     C_star: float = NAN  # NIST form: mdot = Cd A* C* p0 sqrt(M/(R T0))

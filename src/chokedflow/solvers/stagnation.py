@@ -112,8 +112,8 @@ def run(
        h0/R = T0 H.
     4. Starting point: the logarithms of guess, or the polytropic estimate.
     5. Sonic Newton solve with T_s = T0.
-    6. Throat properties: T*, rho*, p* = rho* R T* Z*,
-       a* = sqrt(W* R T* / M), G* = rho* M a*, and C*; and
+    6. Throat properties: T*, rho*, p* = rho*_molar R T* Z*,
+       a* = sqrt(W* R T* / M), G* = rho* a*, and C*; and
        mdot = Cd A* G* if a meter is given.
     7. The same checks of the throat state; a throat that fails one is
        flagged but keeps its values and its sensitivities, and

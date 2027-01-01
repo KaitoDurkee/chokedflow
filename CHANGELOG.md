@@ -88,7 +88,8 @@ uses [Semantic Versioning](https://semver.org/).
   theta = B / C at the reference state, instead of an ideal-gas exponent
   (W, or W / Q for static inputs). Exact for an ideal gas as before; far
   fewer Newton steps for dense and near-critical real gases
-- The output schema version is now 2
+- The output schema version is now 2: the density units and columns below,
+  and `p_star` now comes before `T_star`, matching the p -> T -> rho order
 - `Result.rho0`, `rho1`, and `rho_star` are now mass densities in kg/m^3,
   with the molar densities in the new `rho0_molar`, `rho1_molar`, and
   `rho_star_molar`; the guess density is in kg/m^3
