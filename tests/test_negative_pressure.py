@@ -191,7 +191,9 @@ def test_run_static_negative_pressure_root(opts):
         TENSION, StaticInput(*TENSION_SUPPLY), PURE, opts, TENSION_GUESS
     )
     _assert_negative_pressure(res)
+    assert math.isnan(res.a1)
     assert math.isnan(res.u1)
+    assert math.isnan(res.Ma1)
     assert math.isnan(res.p0)
 
 

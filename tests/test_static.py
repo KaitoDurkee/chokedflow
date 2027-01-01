@@ -12,7 +12,9 @@ of diameter d, so the gas approaches with velocity u1. Contract tested here:
   (D may be inf); Cd finite and positive (not capped at 1); and
   Cd beta^2 < 1, without which no subsonic inlet state exists.
 - The approach velocity comes from continuity with the actual mass flow,
-  rho1 u1 = Cd beta^2 rho* a* (molar densities). The stagnation state
+  rho1 u1 = Cd beta^2 rho* a*. Station 1 also records its sound speed
+  a1 = sqrt(W1 R T1 / M) and Mach number Ma1 = u1 / a1, exact on the
+  converged solution (not the polytropic estimate). The stagnation state
   (p0, T0, rho0) follows from h0 = h1 + M u1^2 / 2 and s0 = s1, and C* is
   defined on it, so C* means the same in every mode.
 - Identity: the throat state and C* equal those of a stagnation solve at
@@ -45,6 +47,7 @@ import math
 import pytest
 
 from chokedflow.backends.ideal import R_UNIVERSAL, IdealGasBackend
+from chokedflow.groups import derived
 from chokedflow.inputs import Meter, Mode, StagnationInput, StaticInput
 from chokedflow.options import SolverOptions
 from chokedflow.results import Result
@@ -103,7 +106,9 @@ STATE_FIELDS = [
     'rho0_molar',
     'rho1',
     'rho1_molar',
+    'a1',
     'u1',
+    'Ma1',
     'T_star',
     'rho_star',
     'rho_star_molar',
@@ -154,8 +159,8 @@ def _subsonic_mach(gamma, q):
 def _closed_form(gamma, p1, T1, meter):
     """Ideal-gas static-input solution in closed form."""
     q = meter.Cd * meter.beta**2
-    mach1 = _subsonic_mach(gamma, q)
-    T0 = T1 * (1.0 + 0.5 * (gamma - 1.0) * mach1**2)
+    Ma1 = _subsonic_mach(gamma, q)
+    T0 = T1 * (1.0 + 0.5 * (gamma - 1.0) * Ma1**2)
     p0 = p1 * (T0 / T1) ** (gamma / (gamma - 1.0))
     rho1 = p1 / (R * T1)
     rho0 = p0 / (R * T0)
@@ -173,7 +178,9 @@ def _closed_form(gamma, p1, T1, meter):
         'rho0_molar': rho0,
         'rho1': rho1 * M,
         'rho1_molar': rho1,
-        'u1': mach1 * math.sqrt(gamma * R * T1 / M),
+        'a1': math.sqrt(gamma * R * T1 / M),
+        'u1': Ma1 * math.sqrt(gamma * R * T1 / M),
+        'Ma1': Ma1,
         'T_star': T,
         'rho_star': rho * M,
         'rho_star_molar': rho,
@@ -182,7 +189,6 @@ def _closed_form(gamma, p1, T1, meter):
         'G_star': G,
         'mdot': meter.Cd * 0.25 * math.pi * meter.d**2 * G,
         'C_star': c_star,
-        'mach1': mach1,
     }
 
 
@@ -213,8 +219,6 @@ def test_ideal_closed_form(gamma, meter):
     assert res.status == Status.OK
     exact = _closed_form(gamma, P1, T1, meter)
     for name, value in exact.items():
-        if name == 'mach1':
-            continue
         assert getattr(res, name) == pytest.approx(value, rel=REL), name
 
 
@@ -306,7 +310,7 @@ def test_virial_matches_stagnation_solve_at_derived_state(B, p1, meter):
 @pytest.mark.parametrize('meter', METERS, ids=METER_IDS)
 @pytest.mark.parametrize('B, p1', VIRIAL_CASES)
 def test_virial_continuity(B, p1, meter):
-    """rho1 u1 A1 = Cd rho* a* A*, with molar densities."""
+    """rho1 u1 A1 = Cd rho* a* A*, on the molar and the mass basis."""
     be = _virial(B)
     res = run(be, StaticInput(p1, T1), PURE, OPTS, meter=meter)
     M_be = be.constants().M
@@ -320,6 +324,61 @@ def test_virial_continuity(B, p1, meter):
     )
     # the mass densities give the same mass flow directly
     assert res.rho1 * res.u1 * A1 == pytest.approx(res.mdot, rel=REL)
+
+
+@pytest.mark.parametrize('meter', METERS, ids=METER_IDS)
+@pytest.mark.parametrize('B, p1', VIRIAL_CASES)
+def test_virial_station1_sound_speed_and_mach(B, p1, meter):
+    """a1 = sqrt(W1 R T1 / M) at the station 1 state, and Ma1 = u1 / a1."""
+    be = _virial(B)
+    res = run(be, StaticInput(p1, T1), PURE, OPTS, meter=meter)
+    assert res.status == Status.OK
+    c = be.constants()
+    status, Lr, L0 = be.eval_groups(T1, res.rho1_molar, PURE)
+    assert status == Status.OK
+    d1 = derived(Lr, L0, T1, res.rho1_molar)
+    assert res.a1 == pytest.approx(math.sqrt(d1.W * c.R * T1 / c.M), rel=REL)
+    assert res.Ma1 == pytest.approx(res.u1 / res.a1, rel=REL)
+    assert 0.0 < res.Ma1 < 1.0
+
+
+@pytest.mark.parametrize('meter', [None, Meter(d=0.01, D=math.inf)],
+                         ids=['no-meter', 'D-inf'])  # fmt: skip
+def test_beta_zero_station1_at_rest(meter):
+    """With beta = 0 the gas is at rest at station 1: u1 = Ma1 = 0."""
+    res = run(_virial(5.0e-5), StaticInput(P1, T1), PURE, OPTS, meter=meter)
+    assert res.status == Status.OK
+    assert res.u1 == 0.0
+    assert res.Ma1 == 0.0
+    assert 0.0 < res.a1 < math.inf
+
+
+def test_ideal_station1_mach_solves_area_mach_relation():
+    """For an ideal gas, Ma1 is the subsonic root of A1 / (Cd A*) = f(Ma1)."""
+    meter = METERS[-1]
+    gamma = 1.4
+    res = run(_ideal(gamma), StaticInput(P1, T1), PURE, OPTS, meter=meter)
+    q = meter.Cd * meter.beta**2
+    assert _area_ratio(gamma, res.Ma1) == pytest.approx(1.0 / q, rel=1e-10)
+
+
+def test_coolprop_station1_sound_speed_matches_flash():
+    """a1 equals CoolProp's speed of sound at (p1, T1)."""
+    pytest.importorskip('CoolProp')
+    import CoolProp.CoolProp as CP
+
+    from chokedflow.backends.coolprop import CoolPropBackend
+
+    meter = METERS[-1]
+    res = run(
+        CoolPropBackend('nitrogen'), StaticInput(P1, T1), PURE, OPTS,
+        meter=meter,
+    )  # fmt: skip
+    assert res.status == Status.OK
+    state = CP.AbstractState('HEOS', 'Nitrogen')
+    state.update(CP.PT_INPUTS, P1, T1)
+    assert res.a1 == pytest.approx(state.speed_sound(), rel=1e-9)
+    assert res.Ma1 == pytest.approx(res.u1 / state.speed_sound(), rel=1e-9)
 
 
 @pytest.mark.parametrize('meter', METERS, ids=METER_IDS)
@@ -681,8 +740,8 @@ def test_ideal_sensitivities_closed_form(gamma, meter):
     d ln mdot / d ln d = 2 + 2 S_q, and d ln mdot / d ln D = -2 S_q.
     """
     res = run(_ideal(gamma), StaticInput(P1, T1), PURE, OPTS_SENS, meter=meter)
-    mach1 = _closed_form(gamma, P1, T1, meter)['mach1']
-    S_q = 0.5 * (gamma + 1.0) * mach1**2 / (1.0 - mach1**2)
+    Ma1 = _closed_form(gamma, P1, T1, meter)['Ma1']
+    S_q = 0.5 * (gamma + 1.0) * Ma1**2 / (1.0 - Ma1**2)
     assert res.dlnmdot_dlnp1 == pytest.approx(1.0, rel=1e-12)
     assert res.dlnmdot_dlnT1 == pytest.approx(-0.5, rel=1e-12)
     assert res.dlnmdot_dlnCd == pytest.approx(1.0 + S_q, rel=1e-9)

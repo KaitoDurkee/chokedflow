@@ -255,7 +255,9 @@ def test_run_static_thermally_unstable_station1(opts):
     _assert_unstable(res, Status.THERMALLY_UNSTABLE)
     assert math.isnan(res.rho1)
     assert math.isnan(res.rho1_molar)
+    assert math.isnan(res.a1)
     assert math.isnan(res.u1)
+    assert math.isnan(res.Ma1)
 
 
 # Unstable sonic roots reached from a starting guess. For the virial gas
@@ -286,7 +288,9 @@ def test_run_static_mechanically_unstable_root_does_not_raise(opts):
         VIRIAL, StaticInput(VIRIAL_P0, 300.0), PURE, opts, VIRIAL_GUESS
     )
     _assert_unstable(res, Status.MECHANICALLY_UNSTABLE)
+    assert math.isnan(res.a1)
     assert math.isnan(res.u1)
+    assert math.isnan(res.Ma1)
     assert math.isnan(res.p0)
 
 

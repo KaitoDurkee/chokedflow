@@ -24,7 +24,7 @@ tested here:
 - The meter (d, D, beta, Cd) is recorded; without one, d and D are NaN,
   beta is 0, and Cd is 1. It does not affect the throat state or C* for
   stagnation inputs; it sets mdot = Cd (pi d^2 / 4) G*, NaN without a meter.
-  The station 1 fields (p1, T1, rho1, u1) stay NaN.
+  The station 1 fields (p1, T1, rho1, rho1_molar, a1, u1, Ma1) stay NaN.
 - Nothing raises for physical failures.
 
 References: the ideal gas (closed form), and the constant-virial toy,
@@ -588,5 +588,5 @@ def test_station1_fields_stay_nan():
     res = run(
         _ideal(1.4), StagnationInput(5.0e6, 300.0), PURE, OPTS, meter=METER
     )
-    for name in ('p1', 'T1', 'rho1', 'u1'):
+    for name in ('p1', 'T1', 'rho1', 'rho1_molar', 'a1', 'u1', 'Ma1'):
         assert math.isnan(getattr(res, name)), name
