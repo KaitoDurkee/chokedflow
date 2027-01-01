@@ -44,6 +44,7 @@ uses [Semantic Versioning](https://semver.org/).
 - `benchmarks/bench_static.py`: accuracy and speed of the static-input solve
   against an independent CoolProp-only brute force
 - The meter (`d`, `D`, `beta`, `Cd`) is recorded in every `Result`
+- `Status.NEGATIVE_PRESSURE`
 
 ### Changed
 
@@ -87,7 +88,10 @@ uses [Semantic Versioning](https://semver.org/).
   theta = B / C at the reference state, instead of an ideal-gas exponent
   (W, or W / Q for static inputs). Exact for an ideal gas as before; far
   fewer Newton steps for dense and near-critical real gases
-- `Status.NEGATIVE_PRESSURE`
+- The output schema version is now 2
+- `Result.rho0`, `rho1`, and `rho_star` are now mass densities in kg/m^3,
+  with the molar densities in the new `rho0_molar`, `rho1_molar`, and
+  `rho_star_molar`; the guess density is in kg/m^3
 
 ### Fixed
 
