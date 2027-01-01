@@ -38,13 +38,14 @@ uses [Semantic Versioning](https://semver.org/).
   measured pressure and temperature, Cd, d, and D
 - `states.state_from_hs`: the state from enthalpy and entropy
 - `solvers.sonic.reference_response` and `static_initial_guess`: the
-  response of a state fixed by (p, T), and the ideal-gas area-Mach starting
-  estimate for static inputs
+  response of a state fixed by (p, T), and the polytropic area-Mach
+  starting estimate for static inputs
 - `Meter` and `StaticInput` exported from the package
 - `benchmarks/bench_static.py`: accuracy and speed of the static-input solve
   against an independent CoolProp-only brute force
 - The meter (`d`, `D`, `beta`, `Cd`) is recorded in every `Result`
-- `Status.NEGATIVE_PRESSURE`
+- `Status.NEGATIVE_PRESSURE`: a converged, stable root with p <= 0 (a
+  liquid branch under tension)
 - `Result.a1` and `Result.Ma1`: the sound speed and approach Mach number
   at station 1
 
@@ -53,7 +54,7 @@ uses [Semantic Versioning](https://semver.org/).
 - The shared solver kernel moved from `solvers/stagnation.py` to
   `solvers/sonic.py`; `residuals`, `jacobian`, and `solve_sonic` accept an
   approach kinetic-energy coefficient `k` (0 for stagnation inputs)
-- Both state checks now always run at the stagnation state, so
+- Every enabled check now runs at the stagnation state, so
   `Result.sat_margin_K` and a note from each failed check are recorded even
   when the state is out of range
 - `states.rho_from_pT` renamed to `states.state_from_pT`; it returns the
@@ -84,18 +85,19 @@ uses [Semantic Versioning](https://semver.org/).
   with `|`; the presets `NONE`, `BASIC` (all three, the default), and
   `FULL` replace the old levels. `SolverOptions.checks` and `Result.checks`
   take a `Checks` value, and `check_state` takes the flags to apply
-- `solvers.sonic.initial_guess` renamed `stagnation_initial_guess(T0,
-  rho0, d0)`; it and `static_initial_guess` now use a polytropic estimate
-  with the real gas's isentropic exponents kappa = W / Z and
-  theta = B / C at the reference state, instead of an ideal-gas exponent
-  (W, or W / Q for static inputs). Exact for an ideal gas as before; far
-  fewer Newton steps for dense and near-critical real gases
-- The output schema version is now 2: the density units and columns below,
-  `p_star` now comes before `T_star`, matching the p -> T -> rho order, and
-  additional columns `a1` and `Ma1`
-- **Breaking:** `Result.rho0`, `rho1`, and `rho_star` are now mass densities
-  in kg/m^3, with the molar densities in the new `rho0_molar`, `rho1_molar`,
-   and `rho_star_molar`; the guess density is in kg/m^3
+- `solvers.sonic.initial_guess` renamed
+  `stagnation_initial_guess(T0, rho0, d0)`; it now uses a polytropic estimate
+  with the real gas's isentropic exponents kappa = W / Z and theta = B / C
+  at the stagnation state, instead of the ideal-gas exponent W
+  (`static_initial_guess` uses the same estimate at station 1).
+  Exact for an ideal gas as before; far fewer Newton steps for dense and
+  near-critical real gases
+- The output schema version is now 2: mass densities with molar columns
+  added (below), `p_star` before `T_star` (the p -> T -> rho order), and
+  the new columns `a1` and `Ma1`
+- `Result.rho0`, `rho1`, and `rho_star` are now mass densities in kg/m^3,
+  with the molar densities in the new `rho0_molar`, `rho1_molar`, and
+  `rho_star_molar`; the guess density is in kg/m^3
 
 ### Fixed
 
@@ -107,9 +109,6 @@ uses [Semantic Versioning](https://semver.org/).
   rejected with `MECHANICALLY_UNSTABLE` or `THERMALLY_UNSTABLE` at every
   check level, where they were previously reported as OK or as a failed
   saturation check
-- Static inputs near the critical point no longer fail to converge
-  because of the starting estimate (for example carbon dioxide at 6 MPa,
-  320 K)
 - A sonic root with negative pressure (a liquid branch under tension) is
   rejected with `NEGATIVE_PRESSURE`, where it was previously reported as
   a failed throat saturation check (`INVALID_INPUT`)

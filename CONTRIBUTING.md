@@ -57,7 +57,9 @@ every commit.
   for configuration errors.
 - Crash guards belong at function entry; physical validity checks belong in
   `validation.py`, each behind its own `Checks` flag.
-- Molar SI units throughout; units appear in docstrings and comments.
+- SI units throughout: molar in the kernel, mass densities at the
+  interface (see the basis rule below); units appear in docstrings and
+  comments.
 - Strings use single quotes; docstrings use triple double quotes in Google
   style. Docstrings state the formulas they implement and do not rely on
   external documents.
