@@ -229,6 +229,28 @@ def test_ideal_no_saturation(ideal):
     assert math.isnan(p_sat)
 
 
+def test_ideal_no_saturation_temperature(ideal):
+    status, T_sat = ideal.saturation_temperature(1.0e6, PURE)
+    assert status == Status.NO_SATURATION
+    assert math.isnan(T_sat)
+
+
+@pytest.mark.parametrize('bad', [0.0, -1.0, math.nan, math.inf])
+def test_ideal_saturation_pressure_invalid_temperature(ideal, bad):
+    """The input guard comes first, as on every backend."""
+    status, p_sat = ideal.saturation_pressure(bad, PURE)
+    assert status == Status.INVALID_INPUT
+    assert math.isnan(p_sat)
+
+
+@pytest.mark.parametrize('bad', [0.0, -1.0, math.nan, math.inf])
+def test_ideal_saturation_temperature_invalid_pressure(ideal, bad):
+    """The input guard comes first, as on every backend."""
+    status, T_sat = ideal.saturation_temperature(bad, PURE)
+    assert status == Status.INVALID_INPUT
+    assert math.isnan(T_sat)
+
+
 # ---------------------------------------------------------------------------
 # 3. derived(): ideal-gas exact values
 # ---------------------------------------------------------------------------

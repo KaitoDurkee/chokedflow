@@ -74,7 +74,9 @@ def _sonic_at_own_root(be, T, rho, T_s=300.0):
 
 def test_status_appended():
     assert Status.NEGATIVE_PRESSURE == 11
-    assert list(Status)[-1] == Status.NEGATIVE_PRESSURE
+    members = list(Status)
+    after = members[members.index(Status.THERMALLY_UNSTABLE) + 1]
+    assert after == Status.NEGATIVE_PRESSURE
 
 
 def test_toy_state_is_stable_with_negative_pressure():

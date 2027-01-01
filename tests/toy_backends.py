@@ -85,6 +85,11 @@ class VirialBackend:
         """Spinodal pressure for B < 0."""
         return -self.R * T / (4.0 * self.B)
 
+    def viscosity(
+        self, T: float, rho: float, z: Sequence[float]
+    ) -> tuple[Status, float]:
+        return (Status.NO_VISCOSITY, NAN)
+
 
 class FailingBackend:
     """Always reports a backend error, to test status propagation."""
@@ -118,6 +123,11 @@ class FailingBackend:
 
     def saturation_temperature(
         self, p: float, z: Sequence[float]
+    ) -> tuple[Status, float]:
+        return (Status.BACKEND_ERROR, NAN)
+
+    def viscosity(
+        self, T: float, rho: float, z: Sequence[float]
     ) -> tuple[Status, float]:
         return (Status.BACKEND_ERROR, NAN)
 
@@ -165,6 +175,11 @@ class NaNGroupBackend:
         self, p: float, z: Sequence[float]
     ) -> tuple[Status, float]:
         return (Status.NO_SATURATION, NAN)
+
+    def viscosity(
+        self, T: float, rho: float, z: Sequence[float]
+    ) -> tuple[Status, float]:
+        return (Status.NO_VISCOSITY, NAN)
 
 
 class LimitedBackend:
@@ -215,6 +230,11 @@ class LimitedBackend:
         self, p: float, z: Sequence[float]
     ) -> tuple[Status, float]:
         return (Status.NO_SATURATION, NAN)
+
+    def viscosity(
+        self, T: float, rho: float, z: Sequence[float]
+    ) -> tuple[Status, float]:
+        return (Status.NO_VISCOSITY, NAN)
 
 
 class SaturatingBackend:
@@ -287,6 +307,11 @@ class SaturatingBackend:
             return (Status.OUT_OF_RANGE, NAN)
         return (Status.OK, self.T_sat(p))
 
+    def viscosity(
+        self, T: float, rho: float, z: Sequence[float]
+    ) -> tuple[Status, float]:
+        return (Status.NO_VISCOSITY, NAN)
+
 
 class CriticalPointBackend:
     """Ideal gas that reports a finite critical point and no saturation.
@@ -328,6 +353,11 @@ class CriticalPointBackend:
         self, p: float, z: Sequence[float]
     ) -> tuple[Status, float]:
         return (Status.NO_SATURATION, NAN)
+
+    def viscosity(
+        self, T: float, rho: float, z: Sequence[float]
+    ) -> tuple[Status, float]:
+        return (Status.NO_VISCOSITY, NAN)
 
 
 class NegativeCvBackend:
@@ -389,6 +419,11 @@ class NegativeCvBackend:
     ) -> tuple[Status, float]:
         return (Status.NO_SATURATION, NAN)
 
+    def viscosity(
+        self, T: float, rho: float, z: Sequence[float]
+    ) -> tuple[Status, float]:
+        return (Status.NO_VISCOSITY, NAN)
+
 
 class ThirdVirialBackend:
     """Ideal gas plus constant second and third virial coefficients.
@@ -448,3 +483,8 @@ class ThirdVirialBackend:
         self, p: float, z: Sequence[float]
     ) -> tuple[Status, float]:
         return (Status.NO_SATURATION, NAN)
+
+    def viscosity(
+        self, T: float, rho: float, z: Sequence[float]
+    ) -> tuple[Status, float]:
+        return (Status.NO_VISCOSITY, NAN)
