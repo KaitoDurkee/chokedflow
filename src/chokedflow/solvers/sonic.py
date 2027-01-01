@@ -113,9 +113,10 @@ def mach_area_residual(Ma: float, q: float, kappa: float) -> float:
     kappa_p1: float = kappa + 1.0
     kappa_m1: float = kappa - 1.0
     Ma2: float = Ma * Ma  # Ma^2
-    return (2.0 / kappa_p1 * (1.0 + 0.5 * kappa_m1 * Ma2)) ** (
+    area_term: float = (2.0 / kappa_p1 * (1.0 + 0.5 * kappa_m1 * Ma2)) ** (
         kappa_p1 / kappa_m1
-    ) - A_Astar2 * Ma2
+    )
+    return area_term - A_Astar2 * Ma2
 
 
 def static_initial_guess(

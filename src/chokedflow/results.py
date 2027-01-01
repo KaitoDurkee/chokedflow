@@ -25,7 +25,8 @@ class Result:
     failed solve keeps its inputs, check flags, and provenance, so every row
     records what was attempted.
 
-    Densities are molar, matching the kernel.
+    Densities are mass densities (kg/m^3), each followed by its molar
+    counterpart (suffix _molar, mol/m^3).
 
     Attributes:
         status: Outcome of the solve. OK only if the solve converged and

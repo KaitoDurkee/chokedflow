@@ -6,6 +6,7 @@ the composition z, so repeated solves pay no setup cost.
 """
 
 from collections.abc import Sequence
+from typing import Any
 
 from chokedflow.backends.protocol import Backend, FluidConstants
 
@@ -30,7 +31,7 @@ class Fluid:
         fluid_id: str,
         backend: str = DEFAULT_BACKEND,
         z: Sequence[float] = (1.0,),
-        **backend_kwargs,
+        **backend_kwargs: Any,
     ) -> None:
         """Construct the named backend for fluid_id and cache its constants.
 
